@@ -3,6 +3,7 @@
 %% -- LaTeX packages and custom commands ---------------------------------------
 \usepackage{orcidlink,thumbpdf,lmodern}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{amssymb}
 \usepackage{amsmath}
 \usepackage{graphicx}
@@ -435,7 +436,7 @@ than the non-spatial baseline. The conformal step is $\approx 5$ lines of
 rule is directly verifiable.}
 \end{table}
 
-\subsection{Validation against the original implementation}
+\subsection{Validation against the original implementation} \label{sec:geoxgb_validation}
 
 Table~\ref{tab:geoxgb_validation} compares our Geographical-\pkg{XGBoost}
 implementation against the original \proglang{Python} package

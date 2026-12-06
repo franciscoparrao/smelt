@@ -410,13 +410,13 @@ impl GeoXGBoost {
     ///
     /// 1. **Nested neighbourhoods**: distances are sorted once per location
     ///    ([`NeighborIndex`]) and sliced for every bandwidth.
-    /// 2. **Coarse-to-fine**: a coarse grid (`coarse_step`) brackets the
-    ///    minimum, which a golden-section search on integers then narrows to
-    ///    `tolerance` neighbours. The LOO criterion is unimodal in the
-    ///    bandwidth in every case we have measured (Grekousis 2025; King
-    ///    County; pan-Arctic lake chemistry), so the bracket is sound; the
-    ///    coarse pass also stops once two consecutive candidates past the
-    ///    running minimum are worse.
+    /// 2. **Coarse-to-fine**: a coarse grid (`coarse_step`) over the whole
+    ///    range brackets the minimum, which a golden-section search on
+    ///    integers then narrows to `tolerance` neighbours. The coarse pass
+    ///    visits every grid point (no early exit): the LOO criterion is not
+    ///    unimodal over a wide range (pan-Arctic cations: local minimum at
+    ///    k = 30, global at 170). Unimodality is assumed only inside the
+    ///    bracket between the coarse minimum's two grid neighbours.
     /// 3. **Early stopping**: a candidate whose paired per-location errors are
     ///    already significantly worse than the best candidate's is abandoned
     ///    before all `n` local models are fitted (`early_stop`).

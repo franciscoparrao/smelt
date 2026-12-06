@@ -1,0 +1,337 @@
+%% -- Statistical models and methods ------------------------------------------
+%% Draft for the JSS resubmission (2026-11-23). Answers the editor's request for
+%% "a description of the underlying statistical model" and for "which types of
+%% models can be fitted to which type of data using which types of algorithms".
+
+\section{Statistical models and methods} \label{sec:models}
+
+This section states the statistical procedures that the spatial pipeline
+combines: the gradient-boosted tree model that serves as the base learner
+(Section~\ref{sec:models_gbt}), Geographical-\pkg{XGBoost}, a locally weighted
+extension of it (Section~\ref{sec:models_gxgb}), spatial cross-validation and a
+residual autocorrelation diagnostic (Section~\ref{sec:models_cv}), and split
+conformal prediction (Section~\ref{sec:models_conformal}).
+Section~\ref{sec:models_families} places the remaining learners of
+\pkg{smelt-ml} by model family, type of data and fitting algorithm.
+
+Throughout, the data are $\{(\mathbf{x}_i, y_i, \mathbf{u}_i)\}_{i=1}^{n}$,
+where $\mathbf{x}_i \in \mathbb{R}^p$ are the covariates, $y_i$ the response
+and $\mathbf{u}_i \in \mathbb{R}^2$ the location of observation $i$, with
+$d_{ij} = \lVert \mathbf{u}_i - \mathbf{u}_j \rVert$ the Euclidean distance
+between locations. Coordinates are assumed to be projected.
+
+\subsection{Gradient-boosted regression trees} \label{sec:models_gbt}
+
+A gradient-boosted tree model is an additive expansion of $M$ regression trees,
+\begin{equation} \label{eq:gbt}
+  F(\mathbf{x}) = F_0 + \sum_{m=1}^{M} \eta\, f_m(\mathbf{x}),
+\end{equation}
+where $F_0$ is a constant, $\eta \in (0, 1]$ the learning rate, and each tree
+$f_m$ partitions the covariate space into $T_m$ leaves with constant values
+$w_{m1}, \dots, w_{mT_m}$ \citep{Friedman:2001}. Trees are added one at a time.
+At step $m$, the tree minimizes a second-order approximation of the penalized,
+weighted empirical risk
+\begin{equation} \label{eq:gbt_obj}
+  \mathcal{L}^{(m)} = \sum_{i=1}^{n} \omega_i\, \ell\bigl(y_i,
+  F^{(m-1)}(\mathbf{x}_i) + f_m(\mathbf{x}_i)\bigr) + \gamma T_m
+  + \tfrac{1}{2}\lambda \sum_{t=1}^{T_m} w_{mt}^2 ,
+\end{equation}
+with loss $\ell$, observation weights $\omega_i \ge 0$, and penalties $\gamma$ on
+the number of leaves and $\lambda$ on the leaf values \citep{Chen+Guestrin:2016}.
+Writing $g_i$ and $h_i$ for the first and second derivatives of $\ell$ with
+respect to the current prediction, and $G_t = \sum_{i \in I_t} \omega_i g_i$,
+$H_t = \sum_{i \in I_t} \omega_i h_i$ for the observations $I_t$ in leaf $t$,
+the optimal leaf value and the gain of splitting a leaf into a left and a right
+child are
+\begin{equation} \label{eq:gbt_leaf}
+  w_t^{\ast} = -\frac{G_t}{H_t + \lambda}, \qquad
+  \mathrm{Gain} = \frac{1}{2}\left[\frac{G_L^2}{H_L + \lambda}
+  + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}\right]
+  - \gamma .
+\end{equation}
+For squared-error loss, $g_i = F^{(m-1)}(\mathbf{x}_i) - y_i$ and $h_i = 1$.
+The observation weights enter only through $G_t$ and $H_t$: an observation with
+weight $\omega_i$ contributes $\omega_i g_i$ and $\omega_i h_i$, and one with
+$\omega_i = 0$ does not influence the tree. This is how both the per-sample
+weights of \code{RegressionTask::with_weights} and the spatial kernel weights of
+Geographical-\pkg{XGBoost} reach the model. Candidate split points come from
+a histogram of each covariate with at most 254 bins, as in the reference
+implementations \citep{Chen+Guestrin:2016, Ke+Meng+Finley:2017}; when a model
+is fitted to at most 256 observations, as are the local models of
+Section~\ref{sec:models_gxgb} with $k \le 256$, every observed value is a
+candidate (exact greedy search). The engine is described in
+Section~\ref{sec:optimization}.
+
+Random forests are a different model class and are not fitted this way: their
+trees are grown independently, each on a bootstrap sample with a random subset
+of covariates at each split, and the prediction is their average
+\citep{Breiman:2001}. Boosting reduces bias by fitting trees sequentially to
+the current residual structure, whereas a random forest reduces variance by
+averaging nearly unbiased, decorrelated trees.
+Section~\ref{sec:models_families} keeps the two families apart.
+
+\subsection{Geographical-XGBoost} \label{sec:models_gxgb}
+
+Geographical-\pkg{XGBoost} \citep{Grekousis:2025} combines a global model,
+fitted to all observations, with a local model at every location, fitted to its
+neighbours with weights that decay with distance. The global model $F_G$ is the
+model of Equation~\ref{eq:gbt} with $\omega_i = 1$.
+
+\paragraph{Spatial kernel.} With an adaptive kernel, the neighbourhood
+$\mathcal{N}_i$ of location $i$ is its $k$ nearest observations, excluding $i$
+itself, and the bandwidth $b_i$ is the distance to the $k$-th of them. With a
+fixed kernel, $\mathcal{N}_i = \{j \ne i : d_{ij} < b\}$ for a common distance
+$b$. In both cases the bi-square kernel gives the weights
+\begin{equation} \label{eq:bisquare}
+  \omega_{ij} = \left(1 - \frac{d_{ij}^2}{b_i^2}\right)^{2},
+  \qquad j \in \mathcal{N}_i ,
+\end{equation}
+and $\omega_{ij} = 0$ otherwise \citep[Eq.~10]{Grekousis:2025}.
+
+\paragraph{Local models.} The local model $F_i$ at location $i$ is the model of
+Equation~\ref{eq:gbt}, fitted with the objective of Equation~\ref{eq:gbt_obj}
+restricted to $\mathcal{N}_i$ and with $\omega_j = \omega_{ij}$
+\citep[Eq.~13]{Grekousis:2025}. By Equation~\ref{eq:gbt_leaf}, the kernel scales
+each neighbour's gradient and Hessian, so nearer observations pull harder on
+both the split choice and the leaf values. Because $i \notin \mathcal{N}_i$,
+$F_i(\mathbf{x}_i)$ is an out-of-sample prediction for observation $i$.
+
+\paragraph{Ensemble.} The prediction at a training location blends the two
+models \citep[Eq.~19]{Grekousis:2025},
+\begin{equation} \label{eq:gxgb_blend}
+  \hat{y}_i = \alpha_i\, F_i(\mathbf{x}_i) + (1 - \alpha_i)\, F_G(\mathbf{x}_i),
+  \qquad 0 \le \alpha_i \le 1 .
+\end{equation}
+The weight $\alpha_i$ is either fixed by the
+user or set per location by comparing the out-of-sample errors of the local
+and the global model at $i$ \citep[Eq.~20]{Grekousis:2025}: when the local
+model is the more accurate, the prediction is local only ($\alpha_i = 1$).
+At a new location $\mathbf{u}_0$, the local model and weight of the nearest
+training location are used, and the global model is evaluated at
+$\mathbf{x}_0$.
+
+\paragraph{Bandwidth selection.} The neighbourhood size is chosen by the
+leave-one-out criterion of the local models alone \citep[Eq.~11]{Grekousis:2025},
+\begin{equation} \label{eq:gxgb_cv}
+  \mathrm{CV}(k) = \left( \frac{1}{n} \sum_{i=1}^{n}
+  \bigl(y_i - F_i^{(k)}(\mathbf{x}_i)\bigr)^2 \right)^{1/2},
+  \qquad \hat{k} = \operatorname*{arg\,min}_{k \ge 30} \mathrm{CV}(k)
+\end{equation}
+where $F_i^{(k)}$ is the local model fitted with
+$k$ neighbours. The global model and $\alpha$ play no part in this choice.
+Every evaluation of $\mathrm{CV}(k)$ fits $n$ local models, so the search is the
+dominant cost of the method. \pkg{smelt-ml} offers the exhaustive search over a
+grid of $k$ and a faster search that returns the same minimizer on the data we
+tested: a coarse pass over the whole range (the criterion need not be unimodal),
+a golden-section refinement around its minimum, and early abandonment of
+candidates whose per-location errors are already significantly worse, by a
+paired $t$ statistic, than those of the best candidate so far. Neighbourhoods are
+nested in $k$, so the distances from each location are sorted once and reused
+for every candidate.
+
+\paragraph{Correspondence with the reference implementation.} The model above
+is the one fitted by the reference \proglang{Python} package \pkg{geoxgboost}
+\citep{geoxgboost:2024}, and \pkg{smelt-ml} minimizes the same objective. In
+\pkg{geoxgboost}, the functions \fct{gxgb} and \fct{optimize\_bw} pass the
+weights of Equation~\ref{eq:bisquare} as \code{sample\_weight} to the
+\pkg{XGBoost} regressor, which multiplies each gradient and Hessian by them;
+\pkg{smelt-ml} passes them as observation weights to its own boosting engine,
+which does the same (Equation~\ref{eq:gbt_leaf}). The gradient computation is
+therefore identical. The remaining differences are of implementation, not of
+model. (i) With the adaptive kernel, the $k$-th neighbour defines $b_i$ and so
+receives weight zero; \pkg{geoxgboost} keeps it in the local data set, whereas
+\pkg{smelt-ml} drops it, which leaves the gradient sums unchanged. (ii) In
+\pkg{geoxgboost}, each local model is fitted through a grid search over a single
+value of the $L_1$ penalty, which refits the same model on all neighbours; the
+cross-validated $R^2$ that this produces is reported as a local diagnostic and
+does not enter the prediction. \pkg{smelt-ml} fits each local model once.
+(iii) The trees are grown by different histogram engines, so the fitted values
+differ at the level of the tree construction. Section~\ref{sec:geoxgb_validation}
+quantifies the agreement of the two implementations.
+
+\paragraph{Relation to other local models.} Geographically weighted regression
+uses the same kernel weights in a weighted least-squares fit of a linear model
+at each location \citep{Fotheringham+Brunsdon+Charlton:2002}, so its local
+models are linear and have a closed form. Geographical random forests fit an
+unweighted random forest to the neighbours of each location and blend it with a
+global forest \citep{Georganos+Grippa+Gadiaga:2021}. Geographical-\pkg{XGBoost}
+keeps the kernel weighting of geographically weighted regression and the local
+tree ensembles of geographical random forests, and its local models are
+boosted rather than bagged.
+
+\subsection{Spatial cross-validation and residual autocorrelation}
+\label{sec:models_cv}
+
+$K$-fold cross-validation estimates the prediction error of a fitting
+procedure by
+\begin{equation} \label{eq:cv}
+  \widehat{\mathrm{Err}} = \frac{1}{n} \sum_{k=1}^{K} \sum_{i \in V_k}
+  \ell\bigl(y_i, \hat{F}^{(-k)}(\mathbf{x}_i)\bigr),
+\end{equation}
+where $V_1, \dots, V_K$ partition the observations and $\hat{F}^{(-k)}$ is
+fitted without $V_k$. What the estimate refers to depends on how the folds are
+formed. Random folds place each held-out observation among training
+observations at the sampling density, so Equation~\ref{eq:cv} estimates the
+error of prediction at that distance from the data; under a probability sample
+of the prediction area this is the error of the map
+\citep{Wadoux+Heuvelink+deBruin:2021}. When predictions are needed farther
+from the data, or the sample is spatially clustered, random folds are
+optimistic, and the folds should reproduce the distances between prediction
+locations and training data \citep{Roberts2017, Mila+Mateu+Pebesma:2022}.
+\pkg{smelt-ml} provides two such schemes. \code{SpatialBlockCV} divides the
+bounding box of the locations into rectangular cells, either a
+$\lceil\sqrt{K}\rceil \times \lceil\sqrt{K}\rceil$ grid or cells of a given side
+length, and assigns whole cells to folds. \code{SpatialBufferCV} forms $K$
+random folds and removes from each training set the observations within a
+distance $r$ of any held-out observation. For a geographically local model used
+to describe how relationships vary across the sampled locations, rather than
+to predict at new ones, the neighbourhood of each location is part of the
+model; the leave-one-out criterion of Equation~\ref{eq:gxgb_cv} is then the
+relevant validation, and spatial folds that empty the neighbourhoods answer a
+different question.
+
+Whatever the validation scheme, remaining spatial structure in the residuals
+$e_i = y_i - \hat{y}_i$ indicates that the model has not captured it. Moran's
+$I$ of the residuals,
+\begin{equation} \label{eq:moran}
+  I = \frac{n}{S_0}\,
+  \frac{\sum_{i} \sum_{j} v_{ij}\, (e_i - \bar{e})(e_j - \bar{e})}
+       {\sum_{i} (e_i - \bar{e})^2},
+  \qquad S_0 = \sum_i \sum_j v_{ij},
+\end{equation}
+with spatial weights $v_{ij}$ ($k$ nearest neighbours, inverse distance or a
+distance band, row-standardized), is reported with inference under the
+randomization assumption \citep{Cliff+Ord:1981} and, optionally, a permutation
+$p$~value. \code{MoranResiduals} computes it as a \code{Measure}, so it is
+reported for every fold alongside the error measures.
+
+\subsection{Conformal prediction intervals} \label{sec:models_conformal}
+
+Split conformal prediction turns any point predictor $\hat{F}$ into prediction
+intervals with a finite-sample coverage guarantee \citep{Lei+GSell+Rinaldo:2018}.
+On a calibration set of $n_c$ observations not used to fit $\hat{F}$, compute
+the scores $s_i = \lvert y_i - \hat{F}(\mathbf{x}_i) \rvert$ and let
+$\hat{q}$ be the $\lceil (n_c + 1)(1 - \alpha) \rceil$-th smallest of them.
+The interval
+\begin{equation} \label{eq:split_conformal}
+  C(\mathbf{x}) = \bigl[\hat{F}(\mathbf{x}) - \hat{q},\;
+  \hat{F}(\mathbf{x}) + \hat{q}\bigr]
+\end{equation}
+then satisfies $P\{Y \in C(\mathbf{X})\} \ge 1 - \alpha$ whenever the
+calibration and test observations are exchangeable. Its width is the same
+everywhere. Conformalized quantile regression
+\citep[CQR;][]{Romano+Patterson+Candes:2019} replaces $\hat{F}$ by two quantile
+regressions $\hat{q}_{\mathrm{lo}}, \hat{q}_{\mathrm{hi}}$ and the scores by
+$s_i = \max\{\hat{q}_{\mathrm{lo}}(\mathbf{x}_i) - y_i,\;
+y_i - \hat{q}_{\mathrm{hi}}(\mathbf{x}_i)\}$, which gives intervals
+$[\hat{q}_{\mathrm{lo}}(\mathbf{x}) - \hat{q},\, \hat{q}_{\mathrm{hi}}(\mathbf{x})
++ \hat{q}]$ whose width follows the covariates, with the same guarantee.
+
+Spatial data rarely satisfy exchangeability exactly, and the residual scale
+often varies across the study area. \code{LocalizedConformal} weights each
+calibration score by its proximity to the test location, with a Gaussian or
+exponential kernel $K_h(d)$ of bandwidth $h$, and takes the weighted
+$(1-\alpha)$ quantile of the scores, the test point itself carrying weight
+$K_h(0) = 1$ at $+\infty$. The half-width at $\mathbf{u}_0$ is the smallest
+score $s$ such that
+\begin{equation} \label{eq:localized_conformal}
+  \frac{\sum_{i=1}^{n_c} K_h(\lVert \mathbf{u}_0 - \mathbf{u}_i \rVert)\,
+  \mathbf{1}\{s_i \le s\}}
+  {1 + \sum_{i=1}^{n_c} K_h(\lVert \mathbf{u}_0 - \mathbf{u}_i \rVert)}
+  \ge 1 - \alpha ,
+\end{equation}
+and is infinite when no such score exists, that is, when the test location is
+too far from the calibration data. This is weighted conformal prediction
+\citep{Barber+Candes+Ramdas:2023}: the coverage guarantee holds up to a gap that
+depends on how far the weighted calibration distribution is from that of the
+test point, and the interval width adapts to the local residual scale.
+
+\subsection{Model families} \label{sec:models_families}
+
+Table~\ref{tab:model_families} lists the learners of \pkg{smelt-ml} by model
+family, with the types of response they accept and the algorithm that fits
+them.
+
+\begin{table}[t!]
+\centering
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.0cm}}
+\toprule
+Family & Learners & Response & Fitting algorithm \\
+\midrule
+Linear models and GLMs & \code{LinearRegression}, \code{LogisticRegression}
+  & Continuous; binary, multiclass (one-vs-rest)
+  & Least squares by the normal equations; logistic likelihood by full-batch
+    gradient descent on standardized covariates, unpenalized \\
+Penalized linear models & \code{Ridge}, \code{Lasso}, \code{ElasticNet}
+  & Continuous & Closed form ($L_2$); cyclic coordinate descent with soft
+    thresholding ($L_1$, elastic net) \\
+Margin and kernel methods & \code{LinearSVM}, \code{KernelSVM}
+  & Binary, multiclass (one-vs-rest)
+  & Stochastic subgradient descent on the hinge loss; dual problem by
+    sequential minimal optimization (linear, polynomial, RBF kernels) \\
+Gaussian process & \code{GaussianProcess} & Continuous
+  & Exact posterior by Cholesky factorization, RBF kernel with user-set
+    hyperparameters; predictive standard deviation \\
+Generative and instance-based & \code{GaussianNB}, \code{KNearestNeighbors}
+  & Classes; $k$-NN also continuous
+  & Closed-form class-conditional Gaussians; no fitting (stored data, brute-force
+    neighbour search) \\
+Random-feature network & \code{ExtremeLearningMachine} & Continuous, classes
+  & Random hidden layer, output weights by ridge least squares \\
+Single trees & \code{DecisionTree}, \code{ObliqueTree} & Continuous, classes
+  & Greedy recursive partitioning (variance, Gini) on axis-aligned or sparse
+    random oblique splits \\
+Bagged and randomized tree ensembles
+  & \code{RandomForest}, \code{ExtraTrees}, \code{ObliqueForest},
+    \code{QuantileForest}, \code{Bagging}
+  & Continuous, classes; conditional quantiles
+  & Independent trees on bootstrap samples (random forest) or with random
+    thresholds (extra trees), averaged; \code{Bagging} wraps any learner \\
+Boosted additive models
+  & \code{GradientBoosting}, \code{XGBoost}, \code{LightGBM}, \code{CatBoost},
+    \code{QuantileGB}, \code{AdaBoost}, \code{EBM}
+  & Continuous, classes; one quantile (\code{QuantileGB})
+  & Sequential trees fitted to the loss gradient: first-order and exact
+    (\code{GradientBoosting}), second-order on histograms with depth-wise,
+    leaf-wise or oblivious trees (\code{XGBoost}, \code{LightGBM},
+    \code{CatBoost}); exponential loss (\code{AdaBoost}); per-covariate trees
+    giving an additive model (\code{EBM}) \\
+Spatially local and geostatistical
+  & \code{GeoXGBoost}, \code{KrigingHybrid} & Continuous, with coordinates
+  & Kernel-weighted local boosted trees blended with a global model
+    (Section~\ref{sec:models_gxgb}); any learner plus ordinary kriging of its
+    residuals with a fitted variogram \\
+Streaming (online)
+  & \code{HoeffdingTree}, \code{AdaptiveRandomForest}, \code{MondrianTree},
+    \code{MondrianForest}
+  & Classes; Mondrian also continuous
+  & Incremental splits by the Hoeffding bound; online bagging with drift
+    detection; Mondrian-process partitions \\
+Meta-ensembles & \code{Stacking}, \code{DynamicEnsemble}, \code{DeepForest}
+  & Continuous, classes
+  & Meta-learner on out-of-fold predictions; per-query selection of competent
+    classifiers; cascade of forests \\
+Survival & \code{CoxPH}, \code{RandomSurvivalForest} & Right-censored times
+  & Partial likelihood by Newton--Raphson (Breslow ties); bagged trees with
+    log-rank splits and Nelson--Aalen leaves \\
+Causal effects & \code{CausalForest}, S-, T-, X-, R- and DR-learners
+  & Treatment effect of a binary treatment
+  & Honest forest with treatment-effect splits; meta-learners built from any
+    regression learners, with cross-fitting (R, DR) \\
+Unsupervised & \code{KMeans}, \code{DBSCAN}, \code{IsolationForest} & None
+  & Lloyd's algorithm with $k$-means++ starts; density clustering; random
+    isolation trees \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:model_families} Learners of \pkg{smelt-ml} by model family,
+type of response and fitting algorithm. ``Classes'' means binary and
+multiclass classification. Survival, causal and unsupervised estimators have
+their own fitting interfaces; all other learners implement the \code{Learner}
+trait and can be resampled, tuned and benchmarked.}
+\end{table}
+
+The two tree-ensemble families are kept apart. Bagged ensembles average trees grown independently
+and in parallel; boosted models add trees sequentially, each fitted to the
+gradient of the loss at the current fit. Geographical-\pkg{XGBoost} belongs to
+the boosted family, applied locally.

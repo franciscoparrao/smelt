@@ -1,0 +1,36 @@
+%% -- Section 1.2 (Existing statistical software): drafts ----------------------
+%% Paragraph on mboost written by George Grekousis (email 2026-11-20). The two
+%% sentences between the ADDED markers were added by F. Parra on 2026-11-23
+%% (mboost 2.9-14 documentation of bspatial with `by`, read 2026-11-23) and
+%% await George's approval.
+
+A locally weighted ensemble such as Geographical-\pkg{XGBoost} differs
+fundamentally from a smooth spatial effect incorporated into a global additive
+model. In a global
+additive model, a smooth spatial effect is typically represented by a function
+of geographic coordinates, $f(x, y)$, which captures broad spatial patterns or
+trends in the outcome. This function contributes to the prediction surface by
+allowing the expected outcome to vary smoothly across locations, while the
+relationships between the other explanatory variables and the outcome are
+generally assumed to be global and shared across observations. In contrast,
+Geographical-\pkg{XGBoost} uses spatially weighted observations to construct
+location-specific predictive models, allowing the relationships between
+explanatory variables and the outcome to vary across space. Its local models can
+capture spatial non-stationarity, nonlinear relationships, and complex
+interactions, while the ensemble mechanism combines local predictions with those
+of a global model.
+%% ADDED (FP, 2026-11-23) -- start
+Geoadditive models fitted by componentwise boosting in \pkg{mboost}
+\citep{Kneib+Hothorn+Tutz:2009, Hothorn+Mueller+Schroeder:2011} can also let the
+effect of a covariate vary across space: a spatial base-learner combined with a
+covariate $z$ estimates a varying-coefficient term $\beta(x, y)\, z$, a smooth
+surface of the coordinates multiplied by that covariate
+\citep{Hothorn+Buehlmann+Kneib:2010, mboost:2026}. Such terms,
+however, have to be specified in advance, one covariate at a time, and each is
+linear in its covariate, whereas the local models of Geographical-\pkg{XGBoost}
+find nonlinear relationships and interactions without specifying which effects
+vary.
+%% ADDED (FP, 2026-11-23) -- end
+Thus, whereas a smooth spatial effect accounts primarily for how the outcome
+varies geographically, a locally weighted ensemble can capture how the
+predictive relationships themselves change from one location to another.

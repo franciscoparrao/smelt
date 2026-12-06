@@ -380,6 +380,23 @@ pulled from `docs/roadmap_checklist.md` (Prioridad 4).
       class); the `TargetTransformRegressor` case was caught by the tests.
       Details: docs/spatial_task_coords_2026-11-14.md.
 
+### GeoXGBoost vs geoxgboost: known differences (2026-11-23)
+
+Same model and same gradient computation (both pass the bi-square weights as
+sample weights, which scale gradient and Hessian; Eq. 13). Differences found
+while writing the JSS Section 2 (`paper/sec_models.tex`), all pending George:
+- **Adaptive alpha (Eq. 20), local model worse**: geoxgboost (`gxgb`, ~line 635)
+  uses the user's `alpha_wt`; smelt uses `e_global / e_local`
+  (`geo_xgboost.rs:1169-1185`). Global error: geoxgboost refits without point i;
+  smelt uses 5-fold OOF. Fixed alpha (what all papers use) is identical.
+- **Feature importance**: smelt XGBoost accumulates total gain
+  (`xgboost.rs:618`); geoxgboost uses XGBoost `importance_type='gain'` =
+  average gain per split. Dominant local predictor agrees only ~63-72% between
+  them; average gain inflates one-hot classes (lithology). Never mix the two in
+  one map or stability measure.
+- smelt drops the zero-weight k-th neighbour; geoxgboost keeps it (no effect on
+  gradient sums). Trees with <= 256 rows use exact greedy splits in smelt.
+
 ### Moran's I residual diagnostic (2026-11-12)
 
 - [x] `src/measure/moran.rs`: `morans_i` / `morans_i_permutation` (Cliff & Ord
