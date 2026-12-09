@@ -146,22 +146,32 @@ pub(crate) struct SpatialBufferCV {
 #[pymethods]
 impl SpatialBufferCV {
     /// Buffered k-fold spatial CV. Training samples within `buffer_distance`
-    /// of any test sample are excluded, reducing spatial autocorrelation leakage.
+    /// of any test sample are excluded, reducing spatial autocorrelation
+    /// leakage; the test set of each fold is never reduced.
+    ///
+    /// By default coordinates are planar and `buffer_distance` is in their
+    /// units. With `geographic=True`, `coords` are (lon, lat) in degrees,
+    /// distances are great-circle distances and `buffer_distance` is in metres.
+    /// `splits` raises ValueError if the buffer is not finite and non-negative
+    /// or if it leaves a fold without training samples.
     ///
     /// For Spatial Leave-One-Out behaviour, set `n_folds = n_samples`.
     #[new]
-    #[pyo3(signature = (n_folds, coords, buffer_distance, seed=42))]
+    #[pyo3(signature = (n_folds, coords, buffer_distance, seed=42, geographic=false))]
     fn new(
         n_folds: usize,
         coords: &Bound<'_, PyAny>,
         buffer_distance: f64,
         seed: u64,
+        geographic: bool,
     ) -> PyResult<Self> {
         let parsed = parse_coords(coords)?;
-        Ok(Self {
-            inner: smelt_ml::resample::SpatialBufferCV::new(n_folds, parsed, buffer_distance)
-                .with_seed(seed),
-        })
+        let mut inner =
+            smelt_ml::resample::SpatialBufferCV::new(n_folds, parsed, buffer_distance).with_seed(seed);
+        if geographic {
+            inner = inner.geographic();
+        }
+        Ok(Self { inner })
     }
 
     /// O(n^2) in `n_samples` (every fold rechecks every point against the

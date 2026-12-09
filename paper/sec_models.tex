@@ -183,7 +183,11 @@ bounding box of the locations into rectangular cells, either a
 $\lceil\sqrt{K}\rceil \times \lceil\sqrt{K}\rceil$ grid or cells of a given side
 length, and assigns whole cells to folds. \code{SpatialBufferCV} forms $K$
 random folds and removes from each training set the observations within a
-distance $r$ of any held-out observation. For a geographically local model used
+distance $r$ of any held-out observation; the held-out observations are never
+removed. Distances are Euclidean for projected coordinates, or great-circle
+distances in metres when the coordinates are declared as longitude and
+latitude, and a buffer that would leave a fold without training observations is
+an error rather than a silent empty fit. For a geographically local model used
 to describe how relationships vary across the sampled locations, rather than
 to predict at new ones, the neighbourhood of each location is part of the
 model; the leave-one-out criterion of Equation~\ref{eq:gxgb_cv} is then the

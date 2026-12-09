@@ -161,7 +161,21 @@ impl Resample for SpatialBlockCV {
 ///
 /// Performs k-fold splitting, then removes training samples within
 /// `buffer_distance` of any test sample. This creates a spatial gap
-/// between train and test sets, reducing autocorrelation leakage.
+/// between train and test sets, reducing autocorrelation leakage. The test
+/// set of every fold is left intact: only training samples are excluded
+/// (as in blockCV and mlr3spatiotempcv's `spcv_buffer`).
+///
+/// **Units.** By default coordinates are planar (projected) and distances are
+/// Euclidean, in the units of `coords`. For longitude/latitude in degrees, call
+/// [`Self::geographic`]: coordinates are then read as `(lon, lat)`, distances
+/// are great-circle (haversine) distances, and `buffer_distance` is in metres.
+/// Passing lon/lat without it would measure the buffer in degrees, which is
+/// anisotropic away from the equator (at 70° N a degree of longitude is about
+/// a third of a degree of latitude).
+///
+/// `splits` returns an error if `buffer_distance` is not a finite,
+/// non-negative number, or if the buffer leaves any fold without training
+/// samples.
 ///
 /// # Examples
 ///
@@ -171,23 +185,31 @@ impl Resample for SpatialBlockCV {
 /// let coords = vec![(0.0, 0.0), (0.1, 0.0), (10.0, 10.0), (10.1, 10.0)];
 /// let cv = SpatialBufferCV::new(2, coords, 1.0).with_seed(42);
 /// let splits = cv.splits(4).unwrap();
+///
+/// // Longitude/latitude in degrees, buffer of 2 km (neighbours are ~3.7 km apart).
+/// let lonlat = vec![(25.0, 70.0), (25.1, 70.0), (26.0, 70.5), (26.1, 70.5)];
+/// let cv = SpatialBufferCV::new(2, lonlat, 2_000.0).geographic();
+/// let splits = cv.splits(4).unwrap();
 /// ```
 pub struct SpatialBufferCV {
     n_folds: usize,
     coords: Vec<(f64, f64)>,
     buffer_distance: f64,
     seed: u64,
+    geographic: bool,
 }
 
 impl SpatialBufferCV {
     /// Create a spatial buffer CV with `n_folds` folds and the given
-    /// exclusion buffer distance around each test sample.
+    /// exclusion buffer distance around each test sample, in the units of
+    /// `coords` (planar coordinates; see [`Self::geographic`] for lon/lat).
     pub fn new(n_folds: usize, coords: Vec<(f64, f64)>, buffer_distance: f64) -> Self {
         Self {
             n_folds,
             coords,
             buffer_distance,
             seed: 42,
+            geographic: false,
         }
     }
 
@@ -196,10 +218,38 @@ impl SpatialBufferCV {
         self.seed = seed;
         self
     }
+
+    /// Read `coords` as `(longitude, latitude)` in degrees and measure
+    /// distances along the great circle (haversine, mean Earth radius), with
+    /// `buffer_distance` in metres.
+    pub fn geographic(mut self) -> Self {
+        self.geographic = true;
+        self
+    }
+
+    fn distance(&self, a: (f64, f64), b: (f64, f64)) -> f64 {
+        if self.geographic {
+            haversine_m(a, b)
+        } else {
+            euclidean_dist(a, b)
+        }
+    }
 }
 
 fn euclidean_dist(a: (f64, f64), b: (f64, f64)) -> f64 {
     ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
+}
+
+/// Mean Earth radius (IUGG), metres.
+const EARTH_RADIUS_M: f64 = 6_371_008.8;
+
+/// Great-circle distance in metres between two `(lon, lat)` points in degrees.
+fn haversine_m(a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (lon1, lat1) = (a.0.to_radians(), a.1.to_radians());
+    let (lon2, lat2) = (b.0.to_radians(), b.1.to_radians());
+    let h = ((lat2 - lat1) / 2.0).sin().powi(2)
+        + lat1.cos() * lat2.cos() * ((lon2 - lon1) / 2.0).sin().powi(2);
+    2.0 * EARTH_RADIUS_M * h.sqrt().min(1.0).asin()
 }
 
 impl Resample for SpatialBufferCV {
@@ -216,6 +266,24 @@ impl Resample for SpatialBufferCV {
                 self.n_folds
             )));
         }
+        if !self.buffer_distance.is_finite() || self.buffer_distance < 0.0 {
+            return Err(SmeltError::InvalidParameter(format!(
+                "SpatialBufferCV buffer_distance must be finite and non-negative, got {}",
+                self.buffer_distance
+            )));
+        }
+        if self.geographic {
+            if let Some(&(lon, lat)) = self
+                .coords
+                .iter()
+                .find(|&&(lon, lat)| !(-180.0..=180.0).contains(&lon) || !(-90.0..=90.0).contains(&lat))
+            {
+                return Err(SmeltError::InvalidParameter(format!(
+                    "SpatialBufferCV::geographic expects (lon, lat) in degrees, got ({lon}, {lat}); \
+                     drop .geographic() for projected coordinates"
+                )));
+            }
+        }
 
         // Standard k-fold shuffle
         let mut indices: Vec<usize> = (0..n_samples).collect();
@@ -224,7 +292,7 @@ impl Resample for SpatialBufferCV {
 
         let fold_size = n_samples / self.n_folds;
 
-        Ok((0..self.n_folds)
+        let splits: Vec<(Vec<usize>, Vec<usize>)> = (0..self.n_folds)
             .map(|fold| {
                 let test_start = fold * fold_size;
                 let test_end = if fold == self.n_folds - 1 {
@@ -234,14 +302,15 @@ impl Resample for SpatialBufferCV {
                 };
                 let test: Vec<usize> = indices[test_start..test_end].to_vec();
 
-                // Remove train samples within buffer_distance of any test sample
+                // Remove train samples within buffer_distance of any test
+                // sample. The test set itself is never reduced.
                 let train: Vec<usize> = indices[..test_start]
                     .iter()
                     .chain(indices[test_end..].iter())
                     .copied()
                     .filter(|&train_idx| {
                         !test.iter().any(|&test_idx| {
-                            euclidean_dist(self.coords[train_idx], self.coords[test_idx])
+                            self.distance(self.coords[train_idx], self.coords[test_idx])
                                 < self.buffer_distance
                         })
                     })
@@ -249,6 +318,23 @@ impl Resample for SpatialBufferCV {
 
                 (train, test)
             })
-            .collect())
+            .collect();
+
+        // A buffer that swallows a whole training set would make every
+        // downstream fit fail or, worse, be skipped silently. The usual cause
+        // is a buffer given in metres on lon/lat coordinates.
+        if let Some(fold) = splits.iter().position(|(train, _)| train.is_empty()) {
+            let hint = if self.geographic {
+                ""
+            } else {
+                "; if the coordinates are longitude/latitude in degrees, use \
+                 .geographic() and give buffer_distance in metres"
+            };
+            return Err(SmeltError::InvalidParameter(format!(
+                "SpatialBufferCV: buffer_distance {} removes every training sample in fold {fold}{hint}",
+                self.buffer_distance
+            )));
+        }
+        Ok(splits)
     }
 }

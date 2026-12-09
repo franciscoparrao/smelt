@@ -2470,21 +2470,24 @@ fn spatial_block_errors_when_no_usable_fold_remains() {
 
 #[test]
 fn spatial_buffer_removes_nearby() {
-    // Tight cluster at (0,0) and one point far at (100,100)
+    // Tight cluster at (0,0) and one point far at (100,100). Leave-one-out
+    // (n_folds = n): with 2 folds this geometry can leave a fold with no
+    // training samples, which SpatialBufferCV now rejects (2026-12-09).
     let coords = vec![(0.0, 0.0), (0.1, 0.0), (0.0, 0.1), (100.0, 100.0)];
-    let cv = SpatialBufferCV::new(2, coords, 1.0).with_seed(42);
+    let cv = SpatialBufferCV::new(4, coords, 1.0).with_seed(42);
     let splits = cv.splits(4).unwrap();
 
     for (train, test) in &splits {
-        // If test contains point from cluster, nearby train points should be removed
-        if test.iter().any(|&i| i < 3) {
-            // Train should not contain nearby cluster points
-            let nearby_in_train = train.iter().filter(|&&i| i < 3).count();
-            // The buffer should remove at least some nearby points
-            assert!(
-                nearby_in_train < 3,
-                "buffer should remove nearby train samples"
-            );
+        assert_eq!(test.len(), 1, "the buffer must never shrink the test set");
+        if test[0] < 3 {
+            // A cluster point is held out: the other cluster points are within
+            // the buffer and must all leave the training set.
+            assert_eq!(train, &vec![3], "buffer should remove nearby train samples");
+        } else {
+            // The far point is held out: nothing is within the buffer.
+            let mut t = train.clone();
+            t.sort_unstable();
+            assert_eq!(t, vec![0, 1, 2]);
         }
     }
 }

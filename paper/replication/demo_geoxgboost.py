@@ -147,13 +147,26 @@ print(f"  GeoXGBoost (α={ALPHA_GEO}, bw={BW_GEO})  RMSE={rmse_geo:.3f}  R²={r2
 
 
 # ── 5. Spatial cross-validation ─────────────────────────────────────────
-# SpatialBufferCV excludes training samples within `buffer_distance` of
-# each test fold's centroid — prevents spatial leakage. With projected
-# coordinates the buffer is in metres (5 km here).
-cv = SpatialBufferCV(n_folds=5, coords=coords, buffer_distance=BUFFER_M, seed=SEED)
-rmse_per_fold = []
-for fold_idx, (train_idx, test_idx) in enumerate(cv.splits(len(df))):
-    if len(train_idx) < 10 or len(test_idx) == 0:
+# Spatial leave-one-out with a 5 km buffer: each held-out sale is predicted
+# by a model trained without every sale closer than 5 km to it (the buffer
+# removes TRAINING samples only; the test sample is never dropped). With
+# projected coordinates the buffer is in metres.
+#
+# Why leave-one-out and not 5 buffered folds: with 200 random test sales per
+# fold, a 5 km buffer around each of them covers almost the whole county and
+# left only 21 training sales, below GeoXGBoost's 30-neighbour minimum. With
+# one test sale per fold, 876 to 999 training sales remain.
+#
+# A full leave-one-out (1,000 GeoXGBoost fits, ~7 s each) takes about two
+# hours, so the demo evaluates a fixed random sample of N_LOO held-out sales.
+N_LOO = 50
+cv = SpatialBufferCV(n_folds=len(df), coords=coords, buffer_distance=BUFFER_M, seed=SEED)
+loo_splits = cv.splits(len(df))
+rng_loo = np.random.default_rng(SEED)
+held_out = set(rng_loo.choice(len(df), size=N_LOO, replace=False).tolist())
+sq_err, n_train = [], []
+for train_idx, test_idx in loo_splits:
+    if test_idx[0] not in held_out:
         continue
     Xtr_f, ytr_f, Ctr_f = X[train_idx], y[train_idx], coords[train_idx]
     Xte_f, yte_f, Cte_f = X[test_idx],  y[test_idx],  coords[test_idx]
@@ -161,12 +174,13 @@ for fold_idx, (train_idx, test_idx) in enumerate(cv.splits(len(df))):
                    learning_rate=0.3, alpha=ALPHA_GEO, seed=SEED)
     m.fit(Xtr_f, ytr_f, coords=Ctr_f)
     pred = m.predict(Xte_f, coords=Cte_f)
-    rmse_per_fold.append(rmse_score(yte_f.tolist(), pred.tolist()))
+    sq_err.append(float((yte_f[0] - np.asarray(pred).ravel()[0]) ** 2))
+    n_train.append(len(train_idx))
 
-print("\n── SpatialBufferCV (5 folds, 5 km buffer, projected coords) ──")
-print(f"  mean RMSE = {np.mean(rmse_per_fold):.3f}  "
-      f"± {np.std(rmse_per_fold):.3f}  "
-      f"(per-fold: {[round(v, 3) for v in rmse_per_fold]})")
+print(f"\n── Spatial leave-one-out (5 km buffer, {N_LOO} random held-out sales, "
+      "projected coords) ──")
+print(f"  RMSE = {np.sqrt(np.mean(sq_err)):.3f}  "
+      f"(training sales per fold: {min(n_train)} to {max(n_train)})")
 
 
 # ── 6. Conformal prediction ─────────────────────────────────────────────
