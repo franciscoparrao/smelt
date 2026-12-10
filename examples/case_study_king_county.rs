@@ -4,6 +4,12 @@
 //! Demonstrates strong spatial heterogeneity where GeoXGBoost and
 //! SpatialBlockCV provide measurable advantages over standard methods.
 //!
+//! Coordinates are projected metres (UTM zone 10N, EPSG:32610; columns X, Y of
+//! king_county_1k_utm.csv). GeoXGBoost's kernel and the spatial folds use
+//! Euclidean distances, so raw latitude/longitude would distort them: at 47.5° N
+//! a degree of longitude is about two thirds of a degree of latitude. Until
+//! 2026-12-09 this example passed (lat, long) in degrees.
+//!
 //! Run with: cargo run --release --example case_study_king_county
 
 use ndarray::Axis;
@@ -17,22 +23,23 @@ fn main() {
     println!("================================================================\n");
 
     // ── Load data ──────────────────────────────────────────────────────
-    let task = CsvLoader::from_path("data/king_county_1k.csv")
+    let task = CsvLoader::from_path("data/king_county_1k_utm.csv")
         .target("log_price")
         .load_regress()
         .expect("Failed to load King County dataset");
 
     let feature_names = task.feature_names();
-    let lat_idx = feature_names.iter().position(|n| n == "lat").unwrap();
-    let lon_idx = feature_names.iter().position(|n| n == "long").unwrap();
+    let col = |name: &str| feature_names.iter().position(|n| n == name).unwrap();
+    let (lat_idx, lon_idx, x_idx, y_idx) = (col("lat"), col("long"), col("X"), col("Y"));
 
+    // Projected coordinates (UTM 10N, metres) for the kernel and the folds.
     let coords: Vec<(f64, f64)> = (0..task.n_samples())
-        .map(|i| (task.features()[[i, lat_idx]], task.features()[[i, lon_idx]]))
+        .map(|i| (task.features()[[i, x_idx]], task.features()[[i, y_idx]]))
         .collect();
 
     // Features WITHOUT coordinates (test if spatial info helps via GeoXGBoost)
     let non_coord_cols: Vec<usize> = (0..task.features().ncols())
-        .filter(|&j| j != lat_idx && j != lon_idx)
+        .filter(|&j| ![lat_idx, lon_idx, x_idx, y_idx].contains(&j))
         .collect();
     let features = task.features().select(Axis(1), &non_coord_cols).to_owned();
     let target = task.target().to_vec();
@@ -100,9 +107,15 @@ fn main() {
         .score(&gxgb_pred.with_truth_regress(te_tgt.clone()))
         .unwrap();
 
-    // XGBoost with coordinates as features (cheating — uses lat/long directly)
-    let feat_with_coords = task.features().select(Axis(0), train_idx).to_owned();
-    let te_feat_coords = task.features().select(Axis(0), test_idx).to_owned();
+    // XGBoost with the projected coordinates (X, Y) as two extra features
+    let with_coord_cols: Vec<usize> = non_coord_cols
+        .iter()
+        .copied()
+        .chain([x_idx, y_idx])
+        .collect();
+    let all_with_coords = task.features().select(Axis(1), &with_coord_cols);
+    let feat_with_coords = all_with_coords.select(Axis(0), train_idx).to_owned();
+    let te_feat_coords = all_with_coords.select(Axis(0), test_idx).to_owned();
     let tr_task_coords = RegressionTask::new("train_c", feat_with_coords, tr_tgt.clone()).unwrap();
     let mut xgb_c = XGBoost::new()
         .with_n_estimators(100)

@@ -103,7 +103,11 @@ See "Quick start" and the map above; `replicate.sh` prints the step label (A1, B
 | D | King County case study (Table 2), Geo-XGBoost validation against geoxgboost 1.1.1 (Table 4), split-conformal intervals (Table 3) | `cargo run --example case_study_king_county`, `cargo run --example validate_geoxgboost_blend` (with `GXGB_ALPHA=0.5`), `validate_geoxgboost_blend.py`, `conformal_intervals.py` | ~15 min |
 
 Part D needs `pip install geoxgboost==1.1.1`. Table numbers refer to the
-submitted manuscript. The remaining scripts (`demo_geoxgboost.py`,
+submitted manuscript. Since 2026-12-09 `case_study_king_county` uses projected
+coordinates (UTM 10N, metres) instead of latitude/longitude in degrees, so its
+spatial rows no longer match the submitted Table 2: spatial block CV RMSE 0.426
+(submitted: 0.410), leakage bias 32% (27%), Geo-XGBoost test RMSE 0.257 (0.265),
+XGBoost with coordinates 0.225 (0.222). The non-spatial rows are unchanged. The remaining scripts (`demo_geoxgboost.py`,
 `local_importance_map.py`, `validate_geoxgboost.py`, `huasco_validation.py`)
 are exploratory and not needed for any table.
 
