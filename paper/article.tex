@@ -408,36 +408,114 @@ using the Hoeffding bound for statistically sound split decisions.
 
 \subsection{Interoperability with Python and R learners} \label{sec:interop}
 
-%% TODO(JSS resubmission): adapter that runs any scikit-learn estimator (and R learners) through the spatial
-%% cross-validation, the residual Moran's I and the conformal intervals (plan point 1).
-%% The paragraph below is the Python-bindings text moved from the Summary.
-
 \proglang{Python} bindings are available via \pkg{PyO3} as the \pkg{smelt}
-package (\code{pip install smelt-ml}), providing a \pkg{scikit-learn}-compatible
-API (\code{fit}/\code{predict}) backed by \proglang{Rust} performance:
+package (\code{pip install smelt-ml}), with the \code{fit}/\code{predict}
+conventions of \pkg{scikit-learn}:
 
 \begin{CodeChunk}
 \begin{CodeInput}
-from smelt import XGBoost, accuracy_score
-from smelt.spatial import SpatialBlockCV
-from smelt.stats import wilcoxon_signed_rank
+from smelt import XGBoost, rmse_score
 
 model = XGBoost(n_estimators=100, max_depth=6)
 model.fit(X_train, y_train)
-preds = model.predict(X_test)  # 3.7x faster than sklearn
+print(rmse_score(y_test, model.predict(X_test)))
 \end{CodeInput}
 \end{CodeChunk}
 
 {\sloppy
-The bindings expose gradient boosting (\code{XGBoost}, \code{LightGBM},
-\code{CatBoost}, \code{RandomForest}), Geographical-\pkg{XGBoost}
-(\code{GeoXGBoost}), conformal prediction (\code{SplitConformal},
-\code{LocalizedConformal}), preprocessing (\code{StandardScaler}), spatial
-resampling (\code{SpatialBlockCV}, \code{SpatialBufferCV}), and statistical
-tests (\code{wilcoxon\_signed\_rank} and \code{bootstrap\_ci}), so
-\proglang{Python} users can run the full integrated pipeline without writing
+The bindings expose the learners of Table~\ref{tab:learners},
+Geographical-\pkg{XGBoost} (\code{GeoXGBoost}), conformal prediction
+(\code{SplitConformal}, \code{LocalizedConformal}), spatial resampling
+(\code{SpatialBlockCV}, \code{SpatialBufferCV}), Moran's $I$
+(\fct{morans\_i}, \fct{moran\_residuals}), and the statistical tests, so
+\proglang{Python} users can run the spatial pipeline without writing
 \proglang{Rust} code.\par}
 
+The pipeline is not restricted to the learners implemented in
+\pkg{smelt-ml}. Spatial cross-validation, the residual Moran's $I$, and
+conformal calibration only need point predictions, so the module
+\code{smelt.interop} applies them to any regressor that follows the
+\code{fit}/\code{predict} convention: \pkg{scikit-learn} estimators and
+pipelines, the \proglang{Python} wrappers of \pkg{xgboost} and \pkg{lightgbm},
+and models fitted in \proglang{R}. It has three components.
+\fct{spatial\_cv} cross-validates a learner under a resampling strategy of
+\pkg{smelt-ml}, a \pkg{scikit-learn} splitter, or an explicit list of folds,
+and reports the error and the residual Moran's $I$ of every fold; a learner
+that takes coordinates, such as \code{GeoXGBoost}, receives those of the fold.
+\code{ConformalizedRegressor} holds out a calibration set and wraps the
+predictions of any learner in split conformal or localized conformal
+intervals. \code{RscriptRegressor} turns a fragment of \proglang{R} code,
+which fits a model on the data frame \code{train} and assigns the predictions
+for \code{test} to \code{pred}, into a learner; it runs \code{Rscript} and
+needs no bridge between the two languages. The following code evaluates a
+local model of \pkg{smelt-ml}, a \pkg{scikit-learn} random forest, and an
+\proglang{R} random forest \citep[\pkg{ranger};][]{Wright+Ziegler:2017} on the
+same spatial blocks:
+
+\begin{CodeChunk}
+\begin{CodeInput}
+from sklearn.ensemble import RandomForestRegressor
+from smelt import GeoXGBoost, SpatialBlockCV
+from smelt.interop import (ConformalizedRegressor, RscriptRegressor,
+                           spatial_cv)
+
+folds = SpatialBlockCV(5, coords).splits(len(y))
+learners = {
+    "geo": GeoXGBoost(bandwidth=50, alpha=0.5, n_estimators=100,
+                      max_depth=4, learning_rate=0.1),
+    "rf": RandomForestRegressor(n_estimators=500, random_state=42),
+    "ranger": RscriptRegressor("""
+        library(ranger)
+        m <- ranger(y ~ ., data = train, num.trees = 500, seed = 42)
+        pred <- predict(m, data = test)$predictions"""),
+}
+for name, learner in learners.items():
+    cv = spatial_cv(learner, X, y, coords, cv=folds)
+    print(name, cv.mean["rmse"], cv.mean["moran_i"])
+
+cr = ConformalizedRegressor(learners["rf"], alpha=0.1)
+cr.fit(X_train, y_train)
+pred, lower, upper = cr.predict_interval(X_test)
+\end{CodeInput}
+\end{CodeChunk}
+
+Table~\ref{tab:interop} gives the result for six learners on the King County
+data of Section~\ref{sec:casestudy} (replication script
+\code{interop\_external\_learners.py}). The adapter also serves verification.
+The \pkg{XGBoost} engine of \pkg{smelt-ml} and the official library, with the
+same hyperparameters and the same five spatial blocks, give an RMSE of 0.357
+and 0.355, with a largest difference of 0.008 in any fold, and a residual
+Moran's $I$ of $+0.194$ and $+0.197$. The first and third rows also reproduce
+the figures that the \proglang{Rust} program of Section~\ref{sec:casestudy}
+obtains for the same models (Table~\ref{tab:casestudy}; the RMSE to three
+decimals, Moran's $I$ to within 0.001), so the two interfaces agree. All six learners share the calibration and test sets, which is why
+their coverage moves together (94.5\% to 96\% at a nominal 90\%); the
+intervals of Geographical-\pkg{XGBoost} are the narrowest.
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+ & & \multicolumn{2}{c}{Spatial block CV} & \multicolumn{2}{c}{Conformal, nominal 90\%} \\
+\cmidrule(lr){3-4} \cmidrule(lr){5-6}
+Learner & Environment & RMSE & Moran's $I$ & Coverage & Width \\
+\midrule
+\pkg{XGBoost}                 & \pkg{smelt-ml} (\proglang{Rust})   & 0.357 & $+0.194$ & 95.0\% & 1.12 \\
+\pkg{XGBoost}                 & \pkg{xgboost} (\proglang{C++})     & 0.355 & $+0.197$ & 94.5\% & 1.09 \\
+Geographical-\pkg{XGBoost}    & \pkg{smelt-ml} (\proglang{Rust})   & 0.298 & $+0.236$ & 95.0\% & 0.85 \\
+Random forest                 & \pkg{scikit-learn}                 & 0.361 & $+0.210$ & 96.0\% & 1.20 \\
+Standardization + ridge       & \pkg{scikit-learn} pipeline        & 0.349 & $+0.262$ & 95.0\% & 1.18 \\
+Random forest                 & \pkg{ranger} (\proglang{R})        & 0.351 & $+0.260$ & 94.5\% & 1.15 \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:interop} Learners from three environments in the same
+spatial pipeline, through \code{smelt.interop} (King County, 1{,}000 sales,
+log-price). Spatial block CV: mean over the same five blocks of the RMSE and of
+Moran's $I$ of the residuals. Conformal: split conformal intervals calibrated
+on 200 sales and evaluated on another 200, the same for every learner. Boosted
+models use 100 trees of depth 4 and learning rate 0.1; forests use 500 trees.}
+\end{table}
 
 %% -- Spatial modelling and prediction -------------------------------------------
 

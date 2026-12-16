@@ -106,6 +106,9 @@ if run_part D; then
   "$PYTHON" "$SCRIPT_DIR/validate_geoxgboost_blend.py"
   echo; echo "[D4] Split-conformal intervals over the spatial predictions (Table 3)"
   "$PYTHON" "$SCRIPT_DIR/conformal_intervals.py"
+  echo; echo "[D5] Learners from scikit-learn, xgboost and R in the spatial pipeline (interoperability table) -> interop_external_learners_output.txt"
+  echo "     (the R row needs Rscript with the ranger package; it is skipped if Rscript is absent)"
+  "$PYTHON" "$SCRIPT_DIR/interop_external_learners.py" | tee "$SCRIPT_DIR/interop_external_learners_output.txt"
 fi
 
 echo
