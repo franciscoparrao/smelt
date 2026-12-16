@@ -9,4 +9,5 @@ Hold-out RMSE (log price)
   random folds    XGBoost 0.323 / +0.371   Geo-XGBoost 0.249 / +0.212
   spatial blocks   XGBoost 0.357 / +0.194   Geo-XGBoost 0.298 / +0.235
 
-Split-conformal 90% intervals on Geo-XGBoost: coverage 88.0% (176/200), mean width 0.77 log($)
+Split-conformal 90% intervals on Geo-XGBoost
+  coverage 88.0% (176/200), mean width 0.77 log($)

@@ -449,46 +449,6 @@ in a single composable framework. To our knowledge, no other ML framework
 provides all three capabilities in a single library without external
 dependencies.
 
-%% TODO(JSS resubmission): replace this quick start by the executable walkthrough with its output
-%% (examples/case_study_walkthrough.rs, replication step D1).
-\subsection{Quick start: Geographical-XGBoost end to end}
-\label{sec:geo_quickstart}
-
-The following example trains a Geographical-\pkg{XGBoost} model, evaluates a
-learner with spatial block cross-validation, and wraps the spatial predictions
-in split-conformal intervals. Coordinates are passed alongside the data, not
-stored as features, so the spatial components can be combined with any
-learner. The API conventions (\code{Task}, \code{Learner}, \code{Resample})
-are described in Section~\ref{sec:architecture}.
-
-\begin{CodeChunk}
-\begin{CodeInput}
-use smelt_ml::prelude::*;
-
-// 1. Load the data; coordinates travel alongside the Task.
-let task = CsvLoader::from_path("data/king_county_1k.csv")
-    .target("log_price").load_regress()?;
-let coords: Vec<(f64, f64)> = /* (lat, long) of each row */;
-
-// 2. Geographical-XGBoost: local models blended with a global one.
-let mut geo = GeoXGBoost::new(train_coords)
-    .with_bandwidth(30)   // adaptive kernel: 30 nearest neighbors
-    .with_alpha(0.5);     // local/global blend
-let model = geo.train_geo(&train_task)?;
-let pred = model.predict_spatial(&test_features, &test_coords)?;
-
-// 3. Spatial block CV: folds are geographic blocks, not random rows.
-let spatial_cv = SpatialBlockCV::new(4, coords.clone());
-let result = benchmark::resample_regress(
-    &mut XGBoost::new(), &task, &spatial_cv, &[&Rmse])?;
-
-// 4. Split-conformal intervals with guaranteed 1 - alpha coverage.
-let conformal = SplitConformal::calibrate_from_predictions(
-    &cal_predictions, &cal_targets, 0.1)?;
-let intervals = conformal.intervals_for(&test_predictions);
-\end{CodeInput}
-\end{CodeChunk}
-
 \subsection{Components and their composition} \label{sec:components}
 
 The statistical procedures are defined in Section~\ref{sec:models}; this
@@ -572,73 +532,128 @@ model-agnostic uncertainty framework, \pkg{smelt-ml} ships a concrete,
 spatially-localized split-conformal implementation composable with
 Geographical-\pkg{XGBoost}.
 
-%% TODO(JSS resubmission): Table 2 and the figures in degrees below predate the UTM walkthrough; replace.
-\subsection{Case study: housing price prediction in King County, WA}
+\subsection{Case study: housing prices in King County, step by step}
+\label{sec:casestudy}
 
-We demonstrate the integrated pipeline on a 1{,}000-sample subset of the
-King County housing dataset (21{,}613 sales with coordinates), predicting
-log-price from 11 structural features (living area, bedrooms, grade, etc.)
-\emph{without} including latitude/longitude as model features. This isolates
-the contribution of spatial modeling from simple coordinate memorization. The
-code is the one shown in Section~\ref{sec:geo_quickstart}.
-Table~\ref{tab:casestudy} shows three key findings.
+This section runs the whole pipeline on a 1{,}000-sale subset of the King
+County housing data (21{,}613 sales with coordinates), predicting the logarithm
+of the price from 11 structural features (living area, bedrooms, grade, etc.).
+The listing is the complete program \code{examples/case\_study\_walkthrough.rs}
+of the package, split into its five steps and shown with the output it prints;
+only the enclosing \code{fn main() -> Result<()>} is omitted.
+Table~\ref{tab:casestudy} collects the results.
+
+\textbf{Step 1: data.} The coordinates are projected to UTM zone 10N, in
+meters, so that distances, blocks and kernel bandwidths are Euclidean. They are
+removed from the feature matrix and attached to the task as metadata: no model
+below sees location as a covariate.
+
+\input{listings/walk_step1}
+
+\textbf{Step 2: learners.} The global \pkg{XGBoost} and
+Geographical-\pkg{XGBoost} use the same tree settings.
+\code{coords\_from\_task()} makes the spatial learner read the coordinates from
+whatever task it is trained on, which is what lets it run inside the
+resampling loop of step 4. The neighborhood size is set to $k = 50$, the value
+that the leave-one-out criterion of Equation~\ref{eq:gxgb_cv} selected in the
+run of Table~\ref{tab:conformal}, and the blend weight is fixed at
+$\alpha_{\mathrm{geo}} = 0.5$.
+
+\input{listings/walk_step2}
+
+\textbf{Step 3: hold-out comparison.} Both learners are trained on 800 sales and
+evaluated on the remaining 200. \fct{predict\_spatial} takes the coordinates of
+the prediction locations; \fct{predict} on the same model returns the global
+component alone.
+
+\input{listings/walk_step3}
+
+Geographical-\pkg{XGBoost} lowers the hold-out RMSE from 0.330 to 0.260, a
+reduction of 21\%. Its global component alone gives 0.330, the same as the
+global \pkg{XGBoost}, so the whole gain comes from the local models: the price
+relationships vary across the county, and the model captures this without
+location entering as a covariate.
+
+\textbf{Step 4: random and spatial cross-validation.} The same call evaluates
+both learners under random folds and under spatial blocks; only the
+\code{Resample} argument changes. \code{MoranResiduals} is passed as a second
+measure, so Moran's $I$ of the residuals of each fold is reported next to the
+RMSE.
+
+\input{listings/walk_step4}
+
+Under random folds the error is that of predicting at the sampling density
+(Section~\ref{sec:models_cv}). Under spatial blocks, where the held-out sales
+are farther from the training data, the RMSE rises by 11\% for \pkg{XGBoost}
+(0.323 to 0.357) and by 20\% for Geographical-\pkg{XGBoost} (0.249 to 0.298).
+The local model loses more because the neighbors on which it relies are
+withheld, but it remains the more accurate of the two under both schemes (23\%
+lower RMSE with random folds, 17\% lower with spatial blocks). A user who
+reported only the random-fold figure for a model meant to predict in unsampled
+areas would understate its error by these amounts.
+
+The residual Moran's $I$ shows what each model leaves unexplained. With random
+folds it falls from $+0.371$ for \pkg{XGBoost} to $+0.212$ for
+Geographical-\pkg{XGBoost}: the local models absorb part of the spatial
+structure, though not all of it. With spatial blocks the two are similar
+($+0.194$ and $+0.235$), and Geographical-\pkg{XGBoost} is not the lower one:
+when the neighborhood of a location is withheld, the local models cannot remove
+the spatial structure of its residuals.
+
+\textbf{Step 5: conformal intervals.} A quarter of the training sales is set
+aside for calibration, the model is refitted on the rest, and
+\code{SplitConformal} is calibrated from the spatial predictions at the
+calibration locations.
+
+\input{listings/walk_step5}
+
+The intervals cover 176 of the 200 hold-out prices (88.0\%) at a nominal level
+of 90\%, with a constant width of 0.77 on the log scale. The guarantee of
+Section~\ref{sec:models_conformal} concerns the probability of coverage, not
+the proportion observed in one test set: with calibration and test sets of 200
+points each, the observed proportion has a standard deviation of about 3
+percentage points around the nominal level, so 88\% is within what the
+guarantee allows.
 
 \begin{table}[t!]
 \centering
-\begin{tabular}{lcl}
+\begin{tabular}{lcc}
 \toprule
-Finding & Value & Interpretation \\
+ & \pkg{XGBoost} & Geo-\pkg{XGBoost} \\
 \midrule
-\multicolumn{3}{l}{\textit{Model comparison (holdout, no coords in features)}} \\
-XGBoost RMSE          & 0.330 & Baseline (no spatial info) \\
-XGBoost + coords RMSE & 0.222 & 33\% improvement with location \\
+\multicolumn{3}{l}{\textit{Hold-out (800 / 200)}} \\
+RMSE                    & 0.330 & 0.260 \\
 \midrule
-\multicolumn{3}{l}{\textit{Spatial validation}} \\
-Random CV RMSE        & 0.323 & Optimistic (spatial leakage) \\
-Spatial Block CV RMSE & 0.410 & Honest (no leakage) \\
-Leakage bias          & 27\%  & Random CV underestimates error \\
+\multicolumn{3}{l}{\textit{Random 5-fold cross-validation}} \\
+RMSE                    & 0.323 & 0.249 \\
+Residual Moran's $I$    & $+0.371$ & $+0.212$ \\
 \midrule
-\multicolumn{3}{l}{\textit{Uncertainty quantification}} \\
-Conformal coverage    & 92\%  & Target: 90\%, guarantee met \\
-Interval width        & 1.11 log(\$) & Calibrated uncertainty \\
+\multicolumn{3}{l}{\textit{Spatial block 5-fold cross-validation}} \\
+RMSE                    & 0.357 & 0.298 \\
+Residual Moran's $I$    & $+0.194$ & $+0.235$ \\
+\midrule
+\multicolumn{3}{l}{\textit{Split conformal intervals, nominal 90\%}} \\
+Coverage on the hold-out & --- & 88.0\% (176/200) \\
+Interval width           & --- & 0.77 \\
 \bottomrule
 \end{tabular}
 \caption{\label{tab:casestudy} Case study results on King County housing
-(1{,}000 samples, 11 features, log-price target).}
+(1{,}000 sales, 11 features, log-price target, UTM coordinates), as printed by
+the listing of Section~\ref{sec:casestudy}. Both models use 100 trees of depth
+4 and learning rate 0.1; Geographical-\pkg{XGBoost} uses $k = 50$ neighbors and
+$\alpha_{\mathrm{geo}} = 0.5$.}
 \end{table}
 
-The conformal row in Table~\ref{tab:casestudy} comes from the simple holdout
-split of the case study; Table~\ref{tab:conformal} reports a separate 60/20/20
-(fit/calibration/test) run that conformalizes the spatial predictions and
-compares both models under identical conditions.
-
-\textbf{Spatial heterogeneity.} Adding coordinates as features improves
-\pkg{XGBoost} RMSE by 33\%, confirming that housing price drivers vary
-strongly by location. Geographical-\pkg{XGBoost}'s local models capture
-this non-stationarity through spatially-weighted training rather than
-coordinate memorization, which is preferable when predicting at locations
-outside the training domain (spatial extrapolation).
-
-\textbf{Spatial leakage.} Using the same \pkg{XGBoost} model, standard 5-fold
-CV yields RMSE = 0.323, while \code{SpatialBlockCV} yields RMSE = 0.410, a
-\textbf{27\% optimism bias} from spatial autocorrelation leakage. This
-magnitude is consistent with \citet{Roberts2017}, who report 10--40\% bias in
-geospatial applications. Without spatial resampling, practitioners would
-severely overestimate model performance.
-
-\textbf{Conformal coverage and interval sharpness.} With $\alpha_{\mathrm{cp}} = 0.1$, the
-conformal predictor meets its coverage guarantee (Table~\ref{tab:casestudy}).
-Because that guarantee holds for \emph{any} model, the more informative question
-is interval \emph{width} at a fixed coverage. Table~\ref{tab:conformal}
-conformalizes the spatial predictions directly and compares
-Geographical-\pkg{XGBoost} against the non-spatial \pkg{XGBoost} baseline at
-three nominal levels. Coverage lands on the nominal level for both, as
-guaranteed; but Geo-\pkg{XGBoost}'s sharper local point predictions on this
-split (test RMSE 0.264 vs.\ 0.351; see the table caption) translate into
-intervals that are consistently 16--25\% narrower at the same guaranteed
-coverage: at 90\%, $\pm$54\% of the predicted price versus $\pm$78\%. The
-spatial structure does not merely improve the point estimate; it buys sharper
-honest uncertainty.
+\textbf{Interval sharpness.} Because the coverage guarantee holds for
+\emph{any} model, the more informative comparison between models is the
+interval \emph{width} at a fixed coverage. Table~\ref{tab:conformal} reports a
+separate run with the \proglang{Python} bindings that conformalizes the
+predictions of both models on a 60/20/20 split at three nominal levels.
+Coverage fluctuates around the nominal level for both, as expected with 200
+test points; the sharper point predictions
+of Geographical-\pkg{XGBoost} on this split (test RMSE 0.264 against 0.351)
+translate into intervals that are 16--25\% narrower at the same guaranteed
+coverage: at 90\%, $\pm$54\% of the predicted price against $\pm$78\%.
 
 \begin{table}[t!]
 \centering

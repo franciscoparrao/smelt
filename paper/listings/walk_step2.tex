@@ -1,0 +1,19 @@
+\begin{CodeChunk}
+\begin{CodeInput}
+// 2. Learners. Geo-XGBoost reads the coordinates from the task.
+let xgb = || {
+    XGBoost::new()
+        .with_n_estimators(100)
+        .with_max_depth(4)
+        .with_learning_rate(0.1)
+};
+let geo = || {
+    GeoXGBoost::coords_from_task()
+        .with_bandwidth(50)
+        .with_alpha(0.5)
+        .with_n_estimators(100)
+        .with_max_depth(4)
+        .with_learning_rate(0.1)
+};
+\end{CodeInput}
+\end{CodeChunk}

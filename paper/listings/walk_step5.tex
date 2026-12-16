@@ -1,0 +1,49 @@
+\begin{CodeChunk}
+\begin{CodeInput}
+// 5. Split-conformal intervals around the spatial predictions:
+//    calibrate on a quarter of the training set, evaluate on the
+//    hold-out.
+let inner = Holdout::new(0.75).with_seed(7);
+let (fit_idx, cal_idx) = &inner.splits(train.n_samples())?[0];
+let to_global = |local: &[usize]| -> Vec<usize> {
+    local.iter().map(|&i| train_idx[i]).collect()
+};
+let fit = slice(&to_global(fit_idx))?;
+let cal = slice(&to_global(cal_idx))?;
+let model = geo().train_regress(&fit)?;
+let values = |p: Prediction| match p {
+    Prediction::Regression { predicted, .. } => predicted,
+    _ => unreachable!(),
+};
+let cal_xy = cal.coords().unwrap();
+let cal_pred = values(model.predict_spatial(cal.features(), cal_xy)?);
+let test_pred =
+    values(model.predict_spatial(test.features(), test_coords)?);
+let conformal = SplitConformal::calibrate_from_predictions(
+    &cal_pred,
+    cal.target(),
+    0.10,
+)?;
+let intervals = conformal.intervals_for(&test_pred);
+let covered = intervals
+    .iter()
+    .zip(test.target())
+    .filter(|(iv, y)| iv.lower <= **y && **y <= iv.upper)
+    .count();
+let n = intervals.len() as f64;
+let width =
+    intervals.iter().map(|iv| iv.upper - iv.lower).sum::<f64>() / n;
+println!("\nSplit-conformal 90% intervals on Geo-XGBoost");
+println!(
+    "  coverage {:.1}% ({}/{}), mean width {:.2} log($)",
+    100.0 * covered as f64 / n,
+    covered,
+    intervals.len(),
+    width
+);
+\end{CodeInput}
+\begin{CodeOutput}
+Split-conformal 90% intervals on Geo-XGBoost
+  coverage 88.0% (176/200), mean width 0.77 log($)
+\end{CodeOutput}
+\end{CodeChunk}

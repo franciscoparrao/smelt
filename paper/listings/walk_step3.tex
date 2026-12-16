@@ -1,0 +1,35 @@
+\begin{CodeChunk}
+\begin{CodeInput}
+// 3. Hold-out 80/20. resample_regress slices tasks internally; here
+//    the slicing is written out once, for the conformal step.
+let holdout = Holdout::new(0.8).with_seed(42);
+let (train_idx, test_idx) = &holdout.splits(task.n_samples())?[0];
+let slice = |idx: &[usize]| -> Result<RegressionTask> {
+    let x = task.features().select(Axis(0), idx);
+    let y = idx.iter().map(|&i| task.target()[i]).collect();
+    let xy = idx.iter().map(|&i| coords[i]).collect();
+    Ok(RegressionTask::new("split", x, y)?.with_coords(xy))
+};
+let (train, test) = (slice(train_idx)?, slice(test_idx)?);
+let test_coords = test.coords().unwrap();
+let rmse_of = |pred: Prediction| {
+    Rmse.score(&pred.with_truth_regress(test.target().to_vec()))
+};
+
+let xgb_model = xgb().train_regress(&train)?;
+let geo_model = geo().train_regress(&train)?;
+let xgb_pred = xgb_model.predict(test.features())?;
+let geo_pred = geo_model.predict_spatial(test.features(), test_coords)?;
+let global_pred = geo_model.predict(test.features())?;
+println!("\nHold-out RMSE (log price)");
+println!("  XGBoost, no coordinates      {:.3}", rmse_of(xgb_pred)?);
+println!("  Geo-XGBoost, k = 50, alpha 0.5 {:.3}", rmse_of(geo_pred)?);
+println!("  Geo-XGBoost global part only {:.3}", rmse_of(global_pred)?);
+\end{CodeInput}
+\begin{CodeOutput}
+Hold-out RMSE (log price)
+  XGBoost, no coordinates      0.330
+  Geo-XGBoost, k = 50, alpha 0.5 0.260
+  Geo-XGBoost global part only 0.330
+\end{CodeOutput}
+\end{CodeChunk}

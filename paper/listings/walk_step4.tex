@@ -1,0 +1,31 @@
+\begin{CodeChunk}
+\begin{CodeInput}
+// 4. Random vs spatial-block CV: same call, same measures. The
+//    residual Moran's I says how much spatial structure is left.
+let moran = MoranResiduals::coords_from_task();
+let measures: [&dyn Measure; 2] = [&Rmse, &moran];
+let random_cv = CrossValidation::new(5).with_seed(42);
+let block_cv = SpatialBlockCV::new(5, coords.clone());
+let schemes: [(&str, &dyn Resample); 2] =
+    [("random folds ", &random_cv), ("spatial blocks", &block_cv)];
+println!("\n5-fold CV: RMSE / residual Moran's I");
+for (name, cv) in schemes {
+    let x =
+        benchmark::resample_regress(&mut xgb(), &task, cv, &measures)?
+            .mean_scores();
+    let g =
+        benchmark::resample_regress(&mut geo(), &task, cv, &measures)?
+            .mean_scores();
+    println!(
+        "  {name}   XGBoost {:.3} / {:+.3}   \
+         Geo-XGBoost {:.3} / {:+.3}",
+        x[0], x[1], g[0], g[1]
+    );
+}
+\end{CodeInput}
+\begin{CodeOutput}
+5-fold CV: RMSE / residual Moran's I
+  random folds    XGBoost 0.323 / +0.371   Geo-XGBoost 0.249 / +0.212
+  spatial blocks   XGBoost 0.357 / +0.194   Geo-XGBoost 0.298 / +0.235
+\end{CodeOutput}
+\end{CodeChunk}
