@@ -312,7 +312,7 @@ The core abstractions are defined as \proglang{Rust} traits:
 
 This design enables zero-friction composition: \code{Pipeline} implements
 \code{Learner}, so a pipeline of transformers and a learner can be passed to
-\fct{benchmark}, \code{GridSearch}, or \code{Bagging} without adaptation.
+\fct{benchmark\_classif}, \code{GridSearch}, or \code{Bagging} without adaptation.
 
 \subsection{Quick start: general learners}
 
@@ -338,7 +338,7 @@ let pred = model.predict(task.features()).unwrap();
 \end{CodeChunk}
 
 \code{Pipeline} composes transformers with a learner into a single
-\code{Learner}, enabling use with \fct{benchmark}, \code{GridSearch}, or
+\code{Learner}, enabling use with \fct{benchmark\_classif}, \code{GridSearch}, or
 cross-validation:
 
 \begin{CodeChunk}
@@ -489,62 +489,62 @@ let intervals = conformal.intervals_for(&test_predictions);
 \end{CodeInput}
 \end{CodeChunk}
 
-%% TODO(JSS resubmission): Components overlaps with Section 2 and its Geographical-XGBoost paragraph contradicts
-%% the code (local models DO weight gradient and Hessian, Eq. 13); rewrite as the software
-%% side only, pointing to Section 2 and citing the original functions (George's condition).
-\subsection{Components}
+\subsection{Components and their composition} \label{sec:components}
 
-\textbf{Geographical-XGBoost} \citep{Grekousis:2025} extends gradient boosting
-with spatial awareness to model spatial non-stationarity using spatial kernels,
-local sub-models, and an adaptive weight $\alpha_{\mathrm{geo}}$ that blends
-local and global predictions. The framework supports both fixed and adaptive
-spatial kernels. For a fixed kernel the bandwidth is defined through a distance
-threshold, whereas for an adaptive kernel it is the number $N$ of nearest
-neighbors used to create the neighborhood. Our implementation trains local
-models on the spatial neighborhood subset (samples with kernel weight $> 0$)
-rather than incorporating spatial weights into the \pkg{XGBoost} objective
-function (Eq.~13 in \citealp{Grekousis:2025}), which would require modifying the
-gradient computation. As shown in Table~\ref{tab:geoxgb_validation}, this
-approximation produces results equivalent to the original package. To our
-knowledge, this is the first implementation outside the original
-\proglang{Python} package \citep{geoxgboost:2024}.
+The statistical procedures are defined in Section~\ref{sec:models}; this
+section describes the types that implement them and how they fit together.
 
-Beyond porting the algorithm, the \pkg{smelt-ml} implementation makes two
-advances over the original: it embeds spatial cross-validation as a native,
-first-class validation mechanism, and it adds conformal prediction as a
-mathematically rigorous measure of predictive uncertainty.
+\textbf{Geographical-XGBoost.} \code{GeoXGBoost} implements the model of
+Section~\ref{sec:models_gxgb} with the adaptive bi-square kernel; the
+fixed-distance kernel of the original package is not implemented. Each local
+model is fitted by the framework's own \pkg{XGBoost} engine, which receives the
+kernel weights as observation weights and multiplies every gradient and
+Hessian by them. This is the weighted objective of Eq.~13 in
+\citet{Grekousis:2025} and what the functions \fct{gxgb} and
+\fct{optimize\_bw} of \pkg{geoxgboost} do through the \code{sample\_weight}
+argument of the \pkg{XGBoost} regressor, so the two packages compute the same
+gradients; Section~\ref{sec:models_gxgb} lists the three points in which the
+implementations differ. The neighborhood size is set with
+\fct{with\_bandwidth} or chosen by the leave-one-out criterion, either
+exhaustively (\fct{select\_bandwidth}) or with the faster search
+(\fct{search\_bandwidth}). The blend weight is fixed with \fct{with\_alpha} or,
+by default, set per location. \fct{train\_geo} returns a
+\code{TrainedGeoXGBoost}, whose \fct{predict\_spatial} takes the covariates and
+the coordinates of the prediction locations and whose \fct{local\_importances}
+returns the feature importance of every local model. To our knowledge, this is
+the first implementation outside the original \proglang{Python} package
+\citep{geoxgboost:2024}.
 
-\textbf{Spatial cross-validation} (\code{SpatialBlockCV}, \code{SpatialBufferCV}).
-To account for spatial autocorrelation and prevent data leakage between
-neighboring observations, model performance is evaluated using spatial
-cross-validation. This approach rigorously tests the model's ability to
-generalize across space rather than memorizing local spatial dependencies. By
-partitioning the data into geographically distinct blocks rather than random
-splits, validation folds comprise unsampled regions; this eliminates spatial
-data leakage and yields models that generalize more faithfully to novel
-geographic areas. Both \code{SpatialBlockCV} and \code{SpatialBufferCV}
-implement the \code{Resample} trait, making them interchangeable with standard
-\code{CrossValidation} in any pipeline.
+\textbf{Coordinates.} Coordinates are never model features. They are given to
+the learner directly or attached to the task with \fct{with\_coords}, in which
+case every resampling and tuning routine slices them together with the rows of
+each fold, and \code{GeoXGBoost::coords\_from\_task()} reads them from the task
+it is trained on. Geographical-\pkg{XGBoost} therefore runs inside
+\fct{resample\_regress}, \fct{benchmark\_regress}, \code{GridSearch}, and
+\code{Pipeline} like any other learner.
 
-\textbf{Conformal prediction.} To quantify uncertainty without restrictive
-distributional assumptions, we apply conformal prediction as a post-processing
-layer on top of GeoXGBoost. This yields distribution-free prediction intervals
-with guaranteed $(1-\alpha_{\mathrm{cp}})$ coverage via split conformal
-prediction and conformalized quantile regression
-\citep[CQR;][]{Romano+Patterson+Candes:2019}. Here $\alpha_{\mathrm{cp}}$
-denotes the conformal miscoverage level and is distinct from the
-Geographical-\pkg{XGBoost} blend weight $\alpha_{\mathrm{geo}}$ introduced
-above. The \code{ConformalRegressor} wraps any \code{TrainedModel} without
-retraining, so conformal prediction composes with any learner, including
-\code{GeoXGBoost}, pipelines with preprocessing, or stacked ensembles.
+\textbf{Spatial cross-validation.} \code{SpatialBlockCV} and
+\code{SpatialBufferCV} (Section~\ref{sec:models_cv}) implement the
+\code{Resample} trait, so they are interchangeable with \code{CrossValidation}
+wherever a resampling strategy is expected, including hyperparameter tuning and
+model comparison. \code{MoranResiduals} implements \code{Measure} and reports
+Moran's $I$ of the residuals of each fold next to the error measures.
 
-{\sloppy
-In \pkg{smelt-ml}, the trait system enforces correct composition:
-\code{SpatialBlockCV} implements \code{Resample}, so it works with
-\fct{benchmark}, \code{GridSearch}, \code{BayesianOptimizer}, and
-\code{Bagging} without adaptation. The same trait discipline lets
-\code{ConformalRegressor} wrap any \code{TrainedModel}, so uncertainty
-quantification and spatial modeling compose without special-casing.\par}
+\textbf{Conformal prediction.} \code{SplitConformal} calibrates the interval
+of Equation~\ref{eq:split_conformal} from any set of calibration predictions,
+including those of \fct{predict\_spatial}, and \code{LocalizedConformal} does
+the same for the spatially weighted interval of
+Equation~\ref{eq:localized_conformal}. \code{ConformalRegressor} wraps a
+\code{TrainedModel} that predicts from the covariates alone, and \code{CQR}
+implements conformalized quantile regression. None of them retrains the model.
+The conformal miscoverage level, written $\alpha_{\mathrm{cp}}$ in the
+remainder of this section, is distinct from the Geographical-\pkg{XGBoost}
+blend weight $\alpha_{\mathrm{geo}}$.
+
+Beyond porting the algorithm, the \pkg{smelt-ml} implementation thus adds two
+things to the original: spatial cross-validation as a resampling strategy that
+any routine accepts, and conformal prediction as a measure of predictive
+uncertainty with a coverage guarantee.
 
 \subsection{Why integration matters}
 
@@ -558,10 +558,12 @@ external script rather than a first-class \code{Resample} trait, it cannot
 be passed to hyperparameter tuning or model comparison functions, forcing
 users to write custom loops that risk subtle data leakage bugs.
 
-Conformal prediction matters here because it converts GeoXGBoost point estimates
-into intervals that widen in regions of high spatial heterogeneity, calibrating
-non-conformity scores across geographic space and thereby bridging high spatial
-accuracy with risk-aware decision-making. Such distribution-free, spatially
+Conformal prediction matters here because it converts
+Geographical-\pkg{XGBoost} point estimates into intervals with a coverage
+guarantee. The split conformal interval has the same width everywhere; the
+localized variant weights the calibration scores by their proximity to the
+prediction location, so that the width follows the local scale of the
+residuals. Such distribution-free, spatially
 localized uncertainty is absent not only from GeoXGBoost but from most spatial
 regression paradigms, including Geographically Weighted Regression (GWR) and
 spatial random forests, which typically report point-accuracy metrics alone.
