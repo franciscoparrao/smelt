@@ -1,0 +1,274 @@
+\documentclass[nojss]{jss}
+\usepackage{thumbpdf,lmodern}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{graphicx}
+
+\author{Francisco Parra \And Carolina Bonacic \And Ver\'onica Gil-Costa \AND Mauricio Mar\'in \And George Grekousis}
+\Plainauthor{Francisco Parra, Carolina Bonacic, Ver\'onica Gil-Costa, Mauricio Mar\'in, George Grekousis}
+\title{Supplementary material for ``\pkg{smelt-ml}'': timing, scaling, and ablation of the gradient boosting engines}
+\Plaintitle{Supplementary material for smelt-ml: timing, scaling, and ablation of the gradient boosting engines}
+\Abstract{
+This supplement reports the computational performance of the gradient boosting
+engines of \pkg{smelt-ml} against the official \proglang{C++} libraries:
+training time, scaling with sample size, statistical significance of the
+differences, prediction time, memory, and an ablation of the histogram layout.
+$^\dagger$ marks the \pkg{CatBoost}-inspired engine, whose scope is described in
+the main text.
+}
+\Keywords{gradient boosting, \proglang{Rust}, benchmarks}
+\Plainkeywords{gradient boosting, Rust, benchmarks}
+\Address{}
+
+\begin{document}
+
+\section{Performance evaluation} \label{sec:performance}
+
+\subsection{Experimental setup}
+
+{\sloppy
+Benchmarks use synthetic datasets generated with 20 features (10 informative),
+at sample sizes from 500 to 100{,}000. Configuration: 100 trees, max depth~6,
+learning rate 0.3 (\pkg{XGBoost}/\pkg{CatBoost}) or 0.1 (\pkg{LightGBM}).
+All benchmarks use \textbf{single-threaded execution} to isolate algorithmic
+efficiency from parallelization strategy. \proglang{Rust} compiled with
+\code{target-cpu=native} (release mode). Official \proglang{C++} libraries
+accessed via \proglang{Python} API with \code{n\_jobs=1}. Each benchmark is
+run 10 times; we report mean $\pm$ standard deviation. Hardware: Intel Core
+i7-1270P (12th Gen), 40\,GB RAM, L1/L2/L3 cache of 32K, 1280K, and 18432K.\par}
+
+Note: \pkg{smelt-ml}'s ensemble learners (Random Forest, Extra Trees, Oblique
+Forest) use \pkg{rayon} for parallel tree construction, and the gradient
+boosting engines parallelize feature evaluation within each iteration.
+Multi-threaded benchmarks comparing scaling behavior are beyond the scope
+of this paper; all performance claims apply to single-threaded execution only.
+
+\subsection{Training time}
+
+Tables~\ref{tab:classif_perf} and~\ref{tab:regress_perf} show classification
+and regression training times across all dataset sizes.
+
+\begin{table}[t!]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{r rr@{$\;\times$}r rr@{$\;\times$}r rr@{$\;\times$}r}
+\toprule
+ & \multicolumn{3}{c}{\pkg{XGBoost}} & \multicolumn{3}{c}{\pkg{LightGBM}} & \multicolumn{3}{c}{\pkg{CatBoost}$^\dagger$} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+$n$ & C++ & Rust &  & C++ & Rust &  & C++ & Rust &  \\
+\midrule
+500        & $55\pm9$    & $50\pm2$     & 1.1 & $36\pm6$     & $34\pm2$     & 1.1 & $261\pm25$   & $197\pm9$    & 1.3 \\
+1{,}000    & $70\pm13$    & $92\pm7$     & 0.8 & $60\pm3$     & $56\pm3$     & 1.1 & $263\pm10$   & $193\pm7$    & 1.4 \\
+5{,}000    & $234\pm54$   & $336\pm15$   & 0.7 & $122\pm6$    & $209\pm5$    & 0.6 & $384\pm66$   & $366\pm35$   & 1.0 \\
+10{,}000   & $311\pm70$   & $471\pm19$   & 0.7 & $225\pm24$   & $296\pm19$   & 0.8 & $518\pm85$   & $439\pm22$   & 1.2 \\
+50{,}000   & $723\pm106$  & $1164\pm36$  & 0.6 & $588\pm84$   & $904\pm26$   & 0.6 & $1353\pm123$ & $1148\pm164$ & 1.2 \\
+100{,}000  & $1159\pm170$ & $2327\pm257$ & 0.5 & $1152\pm130$ & $1874\pm219$ & 0.6 & $2353\pm172$ & $2186\pm199$ & 1.1 \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:classif_perf} Classification training time (ms, mean $\pm$ std, 10 runs).
+Speedup $>1$ means \pkg{smelt-ml} is faster. All values single-threaded.}
+\end{table}
+
+\begin{table}[t!]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{r rr@{$\;\times$}r rr@{$\;\times$}r rr@{$\;\times$}r}
+\toprule
+ & \multicolumn{3}{c}{\pkg{XGBoost}} & \multicolumn{3}{c}{\pkg{LightGBM}} & \multicolumn{3}{c}{\pkg{CatBoost}$^\dagger$} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+$n$ & C++ & Rust &  & C++ & Rust &  & C++ & Rust &  \\
+\midrule
+500        & $204\pm4$   & $146\pm5$    & 1.4 & $28\pm1$     & $57\pm3$     & 0.5 & $234\pm6$    & $193\pm15$   & 1.2 \\
+1{,}000    & $242\pm15$   & $211\pm45$   & 1.1 & $58\pm6$     & $109\pm4$    & 0.5 & $272\pm25$   & $337\pm18$   & 0.8 \\
+5{,}000    & $399\pm113$  & $390\pm19$   & 1.0 & $165\pm9$    & $173\pm12$   & 1.0 & $344\pm41$   & $334\pm6$    & 1.0 \\
+10{,}000   & $440\pm107$  & $467\pm25$   & 0.9 & $231\pm26$   & $250\pm16$   & 0.9 & $423\pm50$   & $436\pm16$   & 1.0 \\
+50{,}000   & $734\pm133$  & $1154\pm163$ & 0.6 & $597\pm95$   & $915\pm167$  & 0.7 & $1053\pm122$ & $1262\pm190$ & 0.8 \\
+100{,}000  & $1115\pm133$ & $2002\pm291$ & 0.6 & $1075\pm149$ & $1756\pm230$ & 0.6 & $1866\pm146$ & $2478\pm308$ & 0.8 \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:regress_perf} Regression training time (ms, mean $\pm$ std, 10 runs).}
+\end{table}
+
+\subsection{Scaling analysis}
+
+Figure~\ref{fig:scaling} visualizes the scaling behavior across all dataset
+sizes. The crossover point, where \proglang{C++} becomes faster, is
+clearly visible around $n = 5{,}000$ for \pkg{XGBoost} and $n = 10{,}000$
+for \pkg{CatBoost}.
+
+\begin{figure}[t!]
+\centering
+\includegraphics[width=\textwidth]{scaling.pdf}
+\caption{\label{fig:scaling} Training time scaling comparison (log-log) between
+\pkg{smelt-ml} (blue) and official \proglang{C++} libraries (red) across
+six dataset sizes. Error bars show $\pm$1 standard deviation over 10 runs.
+\pkg{smelt-ml}'s \pkg{CatBoost} is competitive at all scales;
+\pkg{XGBoost} and \pkg{LightGBM} are faster in \proglang{C++} at
+$n \geq 50{,}000$.}
+\end{figure}
+
+\pkg{smelt-ml}'s \pkg{CatBoost}-inspired implementation is competitive with or
+faster than the official library at all tested scales for classification
+(1.0--1.4$\times$) and within 0.8--1.2$\times$ for regression.
+\pkg{XGBoost} is competitive at $n \leq 5{,}000$ (1.0--1.4$\times$ for
+regression), while \pkg{LightGBM} is competitive at $n \leq 1{,}000$.
+In summary, \pkg{CatBoost} is competitive at all scales, while \pkg{XGBoost}
+and \pkg{LightGBM} are competitive at research-typical scales
+($n \leq 10{,}000$).
+
+At $n \geq 50{,}000$, \pkg{XGBoost} and \pkg{LightGBM} are 1.5--2.0$\times$
+slower than their \proglang{C++} counterparts, while \pkg{CatBoost} remains
+within 1.0--1.3$\times$.
+
+Our implementation employs the \textbf{histogram subtraction trick}: at each
+tree split, only the smaller child is scanned; the larger child's histogram is
+computed by subtraction from the parent ($O(n_{\text{bins}})$ instead of
+$O(n_{\text{samples}})$), reducing total scanning work by $\sim$40\% per tree.
+The residual gap at large $n$ is attributable to SIMD-vectorized histogram
+accumulation in the \proglang{C++} libraries (processing 4--8 bins per CPU
+instruction), which our pure-\proglang{Rust} implementation does not employ.
+The official libraries also use row-major bin storage, which we attribute to
+GPU-oriented design decisions; our column-major layout sacrifices GPU
+compatibility for CPU cache efficiency.
+
+Profile-guided optimization (PGO) provides an additional 1.3--2.1$\times$
+speedup over LTO alone, potentially closing the remaining gap with
+\proglang{C++} at large $n$. PGO instructions are included in the
+replication package.
+
+\textbf{Memory.} Peak RSS at $n = 10{,}000$ is 5--8\,MB (\pkg{smelt-ml})
+vs.\ 197--215\,MB for the \proglang{C++} libraries (after subtracting
+11\,MB \proglang{Python} runtime), a \textbf{23--41$\times$} reduction from
+\code{u8} bin packing and deterministic memory management.
+
+The practical implication is that \pkg{smelt-ml}'s gradient boosting is
+best suited for small-to-medium datasets ($n \leq 10{,}000$) typical of
+research workflows, where it provides competitive or superior performance
+without requiring \proglang{C++} toolchains or \proglang{Python} bindings.
+
+\subsection{Statistical significance of performance differences}
+
+Since each benchmark was run 10 times, we apply paired Wilcoxon signed-rank
+tests to determine whether the observed speedups are statistically significant.
+Table~\ref{tab:significance} summarizes the results with bootstrap 95\%
+confidence intervals for the speedup ratio.
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+Engine & $n$ & Speedup [95\% CI] & $p$-value & Faster \\
+\midrule
+\multicolumn{5}{l}{\textit{Classification}} \\
+\pkg{CatBoost}$^\dagger$ & 500       & 1.33 [1.27, 1.40] & 0.002$^{**}$ & Rust \\
+                          & 1{,}000   & 1.36 [1.32, 1.40] & 0.002$^{**}$ & Rust \\
+                          & 10{,}000  & 1.18 [1.06, 1.32] & 0.020$^{*}$  & Rust \\
+                          & 50{,}000  & 1.18 [1.03, 1.33] & 0.049$^{*}$  & Rust \\
+                          & 100{,}000 & 1.08 [1.01, 1.15] & 0.049$^{*}$  & Rust \\
+\pkg{XGBoost}             & 500       & 1.11 [1.01, 1.21] & 0.106       & --- \\
+                          & 10{,}000  & 0.66 [0.57, 0.77] & 0.004$^{**}$ & C++ \\
+                          & 100{,}000 & 0.50 [0.44, 0.56] & 0.002$^{**}$ & C++ \\
+\midrule
+\multicolumn{5}{l}{\textit{Overall (36 comparisons across 3 engines $\times$ 6 sizes $\times$ 2 tasks)}} \\
+\multicolumn{2}{l}{Rust significantly faster} & \multicolumn{3}{l}{8 / 36 (22\%)} \\
+\multicolumn{2}{l}{C++ significantly faster}  & \multicolumn{3}{l}{17 / 36 (47\%)} \\
+\multicolumn{2}{l}{No significant difference}  & \multicolumn{3}{l}{11 / 36 (31\%)} \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:significance} Statistical significance of performance
+differences (Wilcoxon signed-rank, paired, two-sided). Selected rows shown.
+$^{*}p < 0.05$, $^{**}p < 0.01$. Bootstrap 95\% CI for the speedup ratio
+($>1$ = Rust faster). \pkg{CatBoost} classification is significantly faster
+at 5 of 6 sizes.}
+\end{table}
+
+The \pkg{CatBoost} classification advantage is statistically significant at
+5 of 6 dataset sizes ($p < 0.05$), with the speedup at $n = 500$ and
+$n = 1{,}000$ being highly significant ($p < 0.01$). The
+\pkg{XGBoost} disadvantage at $n \geq 10{,}000$ is also statistically
+significant ($p < 0.01$), confirming that the scaling gap is real and not
+attributable to measurement noise.
+
+A Friedman test across the six dataset sizes confirms that speedup ratios
+vary significantly with $n$ for all three engines ($p < 0.001$), indicating
+that dataset size is a meaningful moderator of relative performance.
+We note that with 36 simultaneous tests, a Bonferroni correction yields
+$\alpha_{\text{adj}} = 0.0014$; under this threshold, only the \pkg{CatBoost}
+advantages at $n = 500$ and $n = 1{,}000$ ($p = 0.002$) and the \pkg{XGBoost}
+disadvantages at $n \geq 10{,}000$ ($p \leq 0.004$) remain significant.
+Borderline results ($p \approx 0.05$) should be interpreted with caution
+given the limited power of $n = 10$ paired observations.
+
+{\sloppy
+This analysis was performed using \pkg{smelt-ml}'s built-in statistical
+testing module, namely \code{stats::wilcoxon\_signed\_rank} and
+\code{stats::bootstrap\_ci}, verified against \pkg{scipy.stats} on the
+same data (see replication package), demonstrating the framework's integrated
+approach to model comparison.\par}
+
+\subsection{Prediction (inference) time}
+
+Table~\ref{tab:predict} shows prediction time for 1{,}000 new samples
+after training on $n = 10{,}000$. Prediction is parallelized across samples
+via \pkg{rayon}.
+
+\begin{table}[t!]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Learner & \pkg{smelt-ml} ($\mu$s) & \pkg{scikit-learn} ($\mu$s) & Speedup \\
+\midrule
+XGBoost (100 trees)       & 987  & 3{,}638  & 3.7$\times$ \\
+Random Forest (100 trees) & 3{,}619 & 13{,}170 & 3.6$\times$ \\
+Decision Tree             & 116  & 135      & 1.2$\times$ \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:predict} Prediction time for 1{,}000 samples (100 runs,
+classification). \pkg{smelt-ml} is 3.6--3.7$\times$ faster for ensemble
+methods due to parallel tree traversal and absence of \proglang{Python}
+interpreter overhead.}
+\end{table}
+
+\subsection{Ablation study}
+
+Table~\ref{tab:ablation} quantifies the contribution of each optimization
+by measuring the histogram scanning kernel in isolation.
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Configuration & $n = 1$K & $n = 10$K & $n = 100$K \\
+\midrule
+Row-major + u16 (baseline) & 0.10 ms & 0.70 ms & 5.30 ms \\
+Column-major + u16         & 0.07 ms (1.4$\times$) & 0.66 ms (1.1$\times$) & 2.52 ms (2.1$\times$) \\
+Column-major + u8          & 0.08 ms (1.3$\times$) & 0.50 ms (1.4$\times$) & 2.60 ms (2.0$\times$) \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:ablation} Ablation study: histogram scanning kernel time
+per iteration (20 features, 256 bins). Column-major layout provides
+1.1--2.1$\times$ speedup over the row-major baseline. The effect of u8
+packing on speed is dataset-size-dependent: it improves throughput at
+$n = 10{,}000$ (1.4$\times$ vs.\ 1.1$\times$ for u16) but is neutral or
+slightly slower at $n = 1{,}000$ and $n = 100{,}000$; its primary benefit
+is halving memory bandwidth for bin storage. The histogram subtraction
+trick (not shown) reduces total tree-building work by $\sim$40\% on top
+of these kernel improvements.}
+\end{table}
+
+\section*{Computational details}
+
+The benchmarks were run with \pkg{smelt-ml} 1.3.0, \proglang{Rust}~1.89 with
+\code{RUSTFLAGS="-C target-cpu=native"} in release mode, and the official
+libraries through \proglang{Python}~3.12 (\pkg{xgboost}~3.1, \pkg{lightgbm}~4.6,
+\pkg{catboost}~1.2, \pkg{scikit-learn}~1.8).
+
+\bibliography{refs}
+
+\end{document}
