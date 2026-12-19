@@ -109,6 +109,9 @@ if run_part D; then
   echo; echo "[D5] Learners from scikit-learn, xgboost and R in the spatial pipeline (interoperability table) -> interop_external_learners_output.txt"
   echo "     (the R row needs Rscript with the ranger package; it is skipped if Rscript is absent)"
   "$PYTHON" "$SCRIPT_DIR/interop_external_learners.py" | tee "$SCRIPT_DIR/interop_external_learners_output.txt"
+  echo; echo "[D6] Meuse case study: smelt-ml spatial learners and gstat on the same folds -> case_study_meuse_output.txt"
+  echo "     (the gstat row needs Rscript with the packages sp and gstat; it is skipped if Rscript is absent)"
+  "$PYTHON" "$SCRIPT_DIR/case_study_meuse.py" | tee "$SCRIPT_DIR/case_study_meuse_output.txt"
 fi
 
 echo

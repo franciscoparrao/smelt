@@ -190,3 +190,12 @@ def test_rscript_regressor_passes_coordinates():
     assert uses_coords(r)
     r.fit(X[:80], y[:80], coords[:80])
     assert r.predict(X[80:], coords[80:]) == pytest.approx(coords[80:].sum(axis=1), abs=1e-12)
+
+
+def test_small_test_fold_gives_nan_moran_not_an_error():
+    X, y, coords = _spatial_data(n=60)
+    idx = np.arange(60)
+    folds = [(idx[3:], idx[:3]), (idx[:30], idx[30:])]  # first fold: 3 test points
+    res = spatial_cv(MeanRegressor(), X, y, coords, cv=folds)
+    assert np.isnan(res.folds[0]["moran_i"]) and np.isfinite(res.folds[1]["moran_i"])
+    assert np.isfinite(res.mean["moran_i"]) and np.isfinite(res.folds[0]["rmse"])

@@ -1,0 +1,15 @@
+153 sites, 7 predictors: ['dist', 'elev', 'om', 'ffreq2', 'ffreq3', 'soil2', 'soil3']
+leave-one-out criterion: k=30: 0.354, k=40: 0.342, k=50: 0.330, k=60: 0.321, k=70: 0.328, k=80: 0.331, k=90: 0.334, k=100: 0.325 -> k = 60
+fold sizes: {'random': [30, 30, 30, 30, 33], 'block': [30, 38, 35, 30, 20]}
+
+learner                                  random: RMSE  Moran I  blocks: RMSE  Moran I
+Linear regression                               0.377   +0.209         0.500   +0.045
+XGBoost                                         0.318   +0.003         0.438   +0.067
+Geographical-XGBoost                            0.317   +0.054         0.428   +0.090
+Regression kriging (smelt-ml)                   0.307   +0.022         0.521   +0.138
+XGBoost + residual kriging (smelt-ml)           0.356   -0.072         0.475   +0.081
+Universal kriging (gstat, R)                    0.305   +0.023         0.500   +0.096
+
+smelt-ml regression kriging vs gstat universal kriging, random folds: correlation of predictions 0.9964, RMS difference 0.057 (sd of log zinc 0.719)
+smelt-ml regression kriging vs gstat universal kriging, block folds: correlation of predictions 0.9939, RMS difference 0.081 (sd of log zinc 0.719)
+written case_study_meuse.json

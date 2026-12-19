@@ -180,7 +180,7 @@ class SpatialCVResult:
         One entry per fold: ``n_train``, ``n_test``, every metric, and
         ``moran_i`` / ``moran_p`` (Moran's I of the fold's residuals and its
         two-sided p-value under the randomisation assumption; NaN when the
-        fold has too few test points).
+        fold has fewer than four test points).
     mean, std : dict
         Mean and standard deviation of each score over the folds.
     oof : numpy.ndarray
@@ -259,7 +259,7 @@ def spatial_cv(learner, X, y, coords, cv=5, metrics=None, moran=True, moran_k=8,
         if moran:
             k = min(moran_k, len(te) - 1)
             row["moran_i"] = row["moran_p"] = float("nan")
-            if k >= 1 and np.ptp(y[te] - pred) > 0:
+            if len(te) >= 4 and np.ptp(y[te] - pred) > 0:  # Moran's I needs at least 4 sites
                 r = moran_residuals(y[te].tolist(), pred.tolist(), coords[te], k=k)
                 row["moran_i"], row["moran_p"] = float(r.i), float(r.p_value)
         folds.append(row)
@@ -484,6 +484,7 @@ class RscriptRegressor:
                 "pred <- as.numeric(pred)",
                 "if (length(pred) != nrow(test)) stop(sprintf(",
                 '  "`pred` has %d values for %d test rows", length(pred), nrow(test)))',
+                'if (anyNA(pred)) stop(sprintf("`pred` has %d missing values", sum(is.na(pred))))',
                 'write.table(format(pred, digits = 17), "pred.csv", quote = FALSE,',
                 "            row.names = FALSE, col.names = FALSE)",
             ])

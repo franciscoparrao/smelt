@@ -762,7 +762,113 @@ than the non-spatial baseline. The conformal step is $\approx 5$ lines of
 rule is directly verifiable.}
 \end{table}
 
-%% TODO(JSS resubmission): second case study: Meuse soil heavy metals (155 sites), plan point 2.
+\subsection{Case study: zinc in the Meuse floodplain} \label{sec:meuse}
+
+The second case study is a small geostatistical data set: the zinc
+concentration in the topsoil at 153 sites of the Meuse floodplain
+\citep{Burrough+McDonnell:1998}, a standard example in the geostatistical
+software of \proglang{R}. It serves two purposes that the housing data cannot:
+it compares the spatial learners of \pkg{smelt-ml} with the reference
+geostatistical package \pkg{gstat} \citep{Pebesma:2004} on the same folds, and
+it shows the pipeline on a sample where kriging, not a local tree ensemble, is
+the established method. The target is the logarithm of zinc; the predictors are
+the normalized distance to the river, elevation, organic matter, and the
+flooding-frequency and soil classes. Coordinates are in meters and are not
+predictors.
+
+All learners run through \code{smelt.interop} (Section~\ref{sec:interop}), the
+\pkg{gstat} model as a fragment of \proglang{R} code:
+
+\begin{CodeChunk}
+\begin{CodeInput}
+from smelt import (CrossValidation, GeoXGBoost, KrigingHybrid,
+                   SpatialBlockCV)
+from smelt.interop import RscriptRegressor, spatial_cv
+
+gstat = RscriptRegressor("""
+    library(sp); library(gstat)
+    train <- cbind(train, train_coords); test <- cbind(test, test_coords)
+    coordinates(train) <- ~X+Y; coordinates(test) <- ~X+Y
+    f <- as.formula(paste("y ~", paste(setdiff(names(train), "y"),
+                                      collapse = " + ")))
+    m <- fit.variogram(variogram(f, train), vgm("Sph"))
+    pred <- krige(f, train, test, model = m)$var1.pred""",
+    feature_names=names, uses_coords=True)
+rk = KrigingHybrid("linear_regression", variogram_model="spherical")
+geo = GeoXGBoost(bandwidth=60, alpha=0.5, n_estimators=100,
+                 max_depth=3, learning_rate=0.1)
+
+random_folds = CrossValidation(5, 42).splits(len(y))
+blocks = SpatialBlockCV(5, coords, block_size=600.0).splits(len(y))
+for learner in (rk, gstat, geo):
+    for folds in (random_folds, blocks):
+        r = spatial_cv(learner, X, y, coords, cv=folds, moran_k=5)
+\end{CodeInput}
+\end{CodeChunk}
+
+\code{KrigingHybrid} with a linear base learner is regression kriging: a
+linear trend fitted by least squares, a spherical variogram fitted to its
+residuals, and ordinary kriging of the residuals in a neighborhood of 20
+sites. The \pkg{gstat} model is universal kriging with the same trend and
+variogram family. The neighborhood size of Geographical-\pkg{XGBoost}, $k = 60$,
+is the minimum of the leave-one-out criterion over $k = 30, 40, \dots, 100$.
+Table~\ref{tab:meuse} gives the results.
+
+\begin{table}[t!]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Random folds} & \multicolumn{2}{c}{Spatial blocks (600 m)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+Learner & RMSE & Moran's $I$ & RMSE & Moran's $I$ \\
+\midrule
+Linear regression                              & 0.377 & $+0.209$ & 0.500 & $+0.045$ \\
+\pkg{XGBoost}                                  & 0.318 & $+0.003$ & 0.438 & $+0.067$ \\
+Geographical-\pkg{XGBoost}                     & 0.317 & $+0.054$ & 0.428 & $+0.090$ \\
+Regression kriging (\pkg{smelt-ml})            & 0.307 & $+0.022$ & 0.521 & $+0.138$ \\
+\pkg{XGBoost} + residual kriging (\pkg{smelt-ml}) & 0.356 & $-0.072$ & 0.475 & $+0.081$ \\
+Universal kriging (\pkg{gstat}, \proglang{R})  & 0.305 & $+0.023$ & 0.500 & $+0.096$ \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:meuse} Meuse data (153 sites, log zinc, seven predictors),
+five-fold cross-validation with the same folds for every learner. RMSE of the
+pooled out-of-fold predictions; Moran's $I$ of the residuals, mean over the
+folds (five nearest neighbors). Tree models use 100 trees of depth 3 and
+learning rate 0.1. Replication script \code{case\_study\_meuse.py}.}
+\end{table}
+
+\textbf{Agreement with \pkg{gstat}.} Regression kriging in \pkg{smelt-ml} and
+universal kriging in \pkg{gstat} give an RMSE of 0.307 and 0.305 with random
+folds, and their out-of-fold predictions have a correlation of 0.996. With
+spatial blocks the figures are 0.521 and 0.500, with a correlation of 0.994.
+The two are not the same estimator: \pkg{gstat} estimates the trend by
+generalized least squares together with the kriging weights and uses all
+training sites, whereas \pkg{smelt-ml} fits the trend by ordinary least squares
+and kriges the residuals in a local neighborhood, and the variograms are fitted
+by different procedures. The difference between them is small against the
+spread of the target (standard deviation 0.72).
+
+\textbf{What the validation scheme changes.} With random folds every held-out
+site has training sites nearby, and the two kriging models are the most
+accurate: kriging removes the spatial structure that the linear trend leaves in
+its residuals (Moran's $I$ falls from $+0.21$ to $+0.02$). With blocks of
+600~m the neighbors are withheld, kriging has little to interpolate from, and
+the same models are no better than the linear trend alone; the tree models,
+which rely on the covariates, are then the most accurate. The ranking of the
+learners therefore depends on the question asked, interpolation within the
+sampled area or prediction away from it (Section~\ref{sec:models_cv}), and the
+pipeline answers both with one change of argument.
+
+\textbf{Limits on a small sample.} Geographical-\pkg{XGBoost} does not improve
+on the global \pkg{XGBoost} here (0.317 against 0.318, and 0.428 against
+0.438): with 153 sites and neighborhoods of 60, the local models have little
+data of their own. Kriging the residuals of \pkg{XGBoost} is worse than
+\pkg{XGBoost} alone under both schemes. \code{KrigingHybrid} fits the variogram
+to the residuals of the base learner on its own training data; for a flexible
+learner these are much smaller than its errors on new data, so the fitted
+variogram does not describe them. The combination is suited to base learners
+that do not interpolate the training data, such as the linear trend.
 
 \subsection{Validation against the original implementation} \label{sec:geoxgb_validation}
 

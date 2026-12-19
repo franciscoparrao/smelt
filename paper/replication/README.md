@@ -26,6 +26,7 @@ PYTHON=.venv/bin/python bash replicate.sh D   # explicit interpreter
 | Case study, extended comparison (RF, XGBoost + coordinates) | D1b | `cargo run --release --example case_study_king_county` | stdout |
 | Table 3, split-conformal intervals | D4 | `conformal_intervals.py` | stdout, `conformal_*.json` |
 | Interoperability table (learners from scikit-learn, xgboost and R in the spatial pipeline) | D5 | `interop_external_learners.py` (R row needs `Rscript` and the R package ranger) | `interop_external_learners_output.txt`, `interop_external_learners.json` |
+| Meuse case study (smelt-ml spatial learners against gstat) | D6 | `case_study_meuse.py` (gstat row needs `Rscript` and the R packages sp and gstat) | `case_study_meuse_output.txt`, `case_study_meuse.json` |
 | Table 4, Geo-XGBoost vs geoxgboost 1.1.1 | D2, D3 | `GXGB_ALPHA=0.5 cargo run --release --example validate_geoxgboost_blend`; `validate_geoxgboost_blend.py` | `geoxgb_validation_blend.json`, `smelt_geoxgb_test_preds_a05.csv` |
 | Figure 2, local-importance map | (demo) | `demo_geoxgboost.py`, `local_importance_map.py` | `figs/local_importance_map.png` |
 | Table 7, histogram-kernel ablation | C1 | `cargo run --release --example ablation_study` | stdout |
