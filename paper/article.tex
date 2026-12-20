@@ -139,15 +139,107 @@ spatial uncertainty quantification, necessitates a framework built natively in
 
 \subsection{Existing statistical software} \label{sec:software_review}
 
-%% TODO(JSS resubmission): software table by environment (R: mboost, SpatialML, GWmodel, mlr3spatiotempcv, blockCV;
-%% Python: geoxgboost, MAPIE, spacv; Rust: linfa), with geographical random forests, as agreed
-%% with George (plan of 2026-11-17, points 4 and 5).
+The three components of the pipeline exist as separate software, mostly in
+\proglang{R} and \proglang{Python}. Table~\ref{tab:software} lists the
+packages by what they provide.
+
+\textbf{Geographically local models.} Geographically weighted regression and
+its multiscale variants fit a linear model at each location and are implemented
+in \pkg{GWmodel} \citep{Gollini+Lu+Charlton:2015} and \pkg{mgwr}
+\citep{Oshan+Li+Kang:2019}. Geographical random forests
+\citep{Georganos+Grippa+Gadiaga:2021} replace the local linear model by a
+random forest; the reference implementation is \fct{grf} in \pkg{SpatialML}
+\citep{SpatialML:2026}, with an adaptive kernel and a prediction that combines
+the local forest of the nearest training location with a global forest.
+Geographical-\pkg{XGBoost} \citep{Grekousis:2025} uses boosted trees for both
+and is implemented by its author in \pkg{geoxgboost} \citep{geoxgboost:2024}.
+Two further \proglang{Python} packages fit geographically weighted boosted
+trees, one model per focal observation: \pkg{spml} \citep{spml:2026}, which
+also offers a geographically weighted random forest, and \pkg{GeoEL}
+\citep{GeoEL:2025}.
 
 \input{sec_software_review}
 
-Table~\ref{tab:frameworks} compares \pkg{smelt-ml} with \pkg{linfa}~0.7
-\citep{linfa:2024} (the primary \proglang{Rust} ML crate), \pkg{scikit-learn}
-\citep{Pedregosa+Varoquaux+Gramfort:2011}, and \pkg{mlr3}
+\textbf{Spatial resampling.} In \proglang{R}, spatial cross-validation is
+available in \pkg{sperrorest} \citep{Brenning:2012}, \pkg{blockCV}
+\citep{Valavi+Elith+LahozMonfort:2019}, and \pkg{CAST}
+\citep{Meyer+Ludwig+Mila:2026}, which implements nearest-neighbor distance
+matching \citep{Mila+Mateu+Pebesma:2022}, and it is integrated in the two
+general machine-learning frameworks: \pkg{mlr3spatiotempcv}
+\citep{Schratz+Becker+Lang:2024} for \pkg{mlr3} and \pkg{spatialsample}
+\citep{Mahoney+Johnson+Silge:2023} for \pkg{tidymodels}. In \proglang{Python},
+\pkg{scikit-learn} has no spatial splitter; the user forms spatial groups and
+passes them to its group-based splitters, or uses the splitters of \pkg{spml}.
+
+\textbf{Conformal prediction.} \pkg{MAPIE} \citep{Cordier+Blot+Lacombe:2023}
+and \pkg{crepes} \citep{Bostrom:2024} provide split conformal and conformalized
+quantile regression for \pkg{scikit-learn} estimators, and \pkg{probably}
+\citep{probably:2025} does so for \pkg{tidymodels}. Geographically weighted
+conformal prediction \citep{Lou+Luo+Meng:2025} is available from its authors in
+the \proglang{Python} package \pkg{geoconformal}.
+
+\begin{table}[t!]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llp{4.1cm}p{3.1cm}p{2.9cm}}
+\toprule
+Package & Env. & Geographically local model & Spatial resampling & Conformal intervals \\
+\midrule
+\pkg{GWmodel}          & \proglang{R}      & Weighted regression (linear) & --- & --- \\
+\pkg{mgwr}             & \proglang{Python} & Weighted regression, multiscale & --- & --- \\
+\pkg{mboost}           & \proglang{R}      & Spatially varying coefficients in an additive model & User-supplied folds & --- \\
+\pkg{SpatialML}        & \proglang{R}      & Geographical random forest & --- & --- \\
+\pkg{geoxgboost}       & \proglang{Python} & Geographical-\pkg{XGBoost} & --- & --- \\
+\pkg{spml}             & \proglang{Python} & Weighted random forest and gradient boosting & Ball, cell, and cluster folds & --- \\
+\pkg{mlr3} extensions  & \proglang{R}      & Geographical random forest$^a$ & Blocks, buffers, and others$^b$ & --- \\
+\pkg{tidymodels} extensions & \proglang{R} & --- & Blocks, buffers, distance matching$^c$ & Split, cross, quantile$^d$ \\
+\pkg{sperrorest}, \pkg{blockCV}, \pkg{CAST} & \proglang{R} & --- & Blocks, buffers, distance matching & --- \\
+\pkg{scikit-learn} with \pkg{MAPIE} or \pkg{crepes} & \proglang{Python} & --- & Group folds supplied by the user & Split, cross, quantile \\
+\pkg{geoconformal}     & \proglang{Python} & --- & --- & Geographically weighted \\
+\midrule
+\pkg{smelt-ml}         & \proglang{Rust}, \proglang{Python} & Geographical-\pkg{XGBoost}; any learner with kriged residuals & Blocks and buffers & Split, quantile, spatially localized \\
+\bottomrule
+\end{tabular}
+\caption{\label{tab:software} Software for the three components of a spatial
+prediction pipeline with uncertainty. $^a$\pkg{SpatialML} through
+\pkg{mlr3extralearners}. $^b$\pkg{mlr3spatiotempcv}. $^c$\pkg{spatialsample}.
+$^d$\pkg{probably}.}
+\end{table}
+
+\textbf{Assembling the pipeline elsewhere.} No package that we know of
+provides a geographically local tree ensemble, spatial resampling, and
+conformal intervals together; the pipeline can be assembled in each
+environment, with a different part left to the user.
+
+\begin{itemize}
+\item \emph{\pkg{mlr3}.} Spatial resampling is a first-class object
+  (\pkg{mlr3spatiotempcv}), and the geographical random forest of
+  \pkg{SpatialML} is available as a learner in \pkg{mlr3extralearners}, so a
+  local model can be resampled and tuned spatially without custom loops.
+  Conformal intervals are not part of the framework and have to be computed by
+  the user from held-out predictions.
+\item \emph{\pkg{tidymodels}.} Spatial resampling (\pkg{spatialsample}) and
+  conformal intervals (\pkg{probably}) are both integrated with the workflow
+  objects. There is no geographically local model among the modeling engines,
+  so a local model has to be fitted outside the workflow or registered as a
+  custom engine.
+\item \emph{\pkg{scikit-learn}.} Conformal intervals come from \pkg{MAPIE} or
+  \pkg{crepes}, and geographically weighted ensembles and spatial folds from
+  \pkg{spml}. \pkg{geoxgboost} provides functions rather than an estimator
+  object and takes the coordinates as a separate argument, so using it with the
+  splitters or with \pkg{MAPIE} requires a wrapper written by the user.
+\end{itemize}
+
+\pkg{smelt-ml} complements this software rather than replacing it. It provides
+the three components behind one interface, with a local model that reads its
+coordinates from the task (Section~\ref{sec:components}), and through its
+\proglang{Python} module \code{smelt.interop} it applies the same spatial
+resampling, residual diagnostics, and conformal calibration to learners of
+\pkg{scikit-learn} and \proglang{R} (Section~\ref{sec:interop}).
+Table~\ref{tab:frameworks} places it among general-purpose frameworks:
+\pkg{linfa}~0.7 \citep{linfa:2024}, the primary \proglang{Rust} ML crate,
+\pkg{scikit-learn} \citep{Pedregosa+Varoquaux+Gramfort:2011}, and \pkg{mlr3}
 \citep{Lang+Binder+Richter:2019}.
 
 \begin{table}[t!]
@@ -170,9 +262,9 @@ K-Means / DBSCAN               & \checkmark     & \checkmark & \checkmark     & 
 PCA                            & \checkmark     & \checkmark & \checkmark     & \checkmark \\
 Causal Forest                  & \checkmark     & ---        & ---            & ---$^d$    \\
 Survival Forest                & \checkmark     & ---        & ---            & \checkmark$^c$ \\
-Conformal Prediction           & \checkmark     & ---        & ---            & ---        \\
-Geographical-XGBoost           & \checkmark     & ---        & ---            & ---        \\
-Spatial cross-validation       & \checkmark     & ---        & ---            & \checkmark$^c$ \\
+Conformal prediction           & \checkmark     & ---        & \checkmark$^i$ & ---        \\
+Geographically local tree ensemble & \checkmark$^j$ & ---    & \checkmark$^k$ & \checkmark$^l$ \\
+Spatial cross-validation       & \checkmark     & ---        & \checkmark$^m$ & \checkmark$^c$ \\
 SMOTE / ADASYN$^h$            & \checkmark     & ---        & \checkmark$^e$ & \checkmark$^c$ \\
 Bayesian tuning                & \checkmark     & ---        & \checkmark$^f$ & \checkmark \\
 Statistical tests (Wilcoxon, Friedman) & \checkmark & --- & \checkmark$^g$ & \checkmark \\
@@ -187,38 +279,10 @@ $^a$From-scratch implementations. $^b$Via external C++ libraries (XGBoost, Light
 $^c$Via extension packages. $^d$Available in \proglang{R} via \pkg{grf}.
 $^e$Via \pkg{imbalanced-learn}. $^f$Via \pkg{scikit-optimize} or \pkg{Optuna}.
 $^g$Via \pkg{scipy.stats}. $^h$SMOTE \citep{Chawla+Bowyer+Hall:2002} and
-ADASYN \citep{He+Bai+Garcia:2008}.}
-\end{table}
-
-%% TODO(JSS resubmission): replace the capability table below by a short account of how the same pipeline
-%% (spatial CV + local model + conformal intervals) is assembled in mlr3, tidymodels and
-%% scikit-learn + MAPIE (plan point 5).
-
-Table~\ref{tab:python_comparison} quantifies the integration gap with
-\proglang{Python}.
-
-\begin{table}[t!]
-\centering
-\small
-\begin{tabular}{lcc}
-\toprule
-Capability & \pkg{smelt-ml} & \proglang{Python} equivalent \\
-\midrule
-Spatial regression        & \code{GeoXGBoost}     & \pkg{geoxgboost} \\
-Spatial CV                & \code{SpatialBlockCV}  & custom code or \pkg{spacv} \\
-Conformal prediction      & \code{ConformalRegressor} & \pkg{MAPIE} or \pkg{crepes} \\
-Gradient boosting         & \code{XGBoost}        & \pkg{xgboost} \\
-Preprocessing pipeline    & \code{Pipeline}       & \pkg{scikit-learn} \\
-Statistical validation    & \code{stats} module    & \pkg{scipy.stats} \\
-\midrule
-Packages required         & 1                     & 5--6 \\
-API consistency           & Trait-based, uniform   & Mixed APIs \\
-Data format conversion    & None                  & DataFrame $\leftrightarrow$ array \\
-Thread-safety guarantee   & Compile-time          & Runtime (GIL) \\
-\bottomrule
-\end{tabular}
-\caption{\label{tab:python_comparison} Integration comparison for a spatial ML
-workflow with uncertainty quantification.}
+ADASYN \citep{He+Bai+Garcia:2008}. $^i$Via \pkg{MAPIE} or \pkg{crepes}.
+$^j$Geographical-\pkg{XGBoost}. $^k$Via \pkg{geoxgboost} or \pkg{spml}.
+$^l$Geographical random forest, via \pkg{SpatialML} and \pkg{mlr3extralearners}.
+$^m$Via \pkg{spml}; otherwise group folds built by the user.}
 \end{table}
 
 \subsection{Contributions and outline} \label{sec:contributions}
@@ -550,8 +614,9 @@ by default, set per location. \fct{train\_geo} returns a
 \code{TrainedGeoXGBoost}, whose \fct{predict\_spatial} takes the covariates and
 the coordinates of the prediction locations and whose \fct{local\_importances}
 returns the feature importance of every local model. To our knowledge, this is
-the first implementation outside the original \proglang{Python} package
-\citep{geoxgboost:2024}.
+the first implementation of Geographical-\pkg{XGBoost} outside the package of
+its author \citep{geoxgboost:2024}; other geographically weighted boosting
+models are listed in Section~\ref{sec:software_review}.
 
 \textbf{Coordinates.} Coordinates are never model features. They are given to
 the learner directly or attached to the task with \fct{with\_coords}, in which
@@ -605,10 +670,9 @@ residuals. Such distribution-free, spatially
 localized uncertainty is absent not only from GeoXGBoost but from most spatial
 regression paradigms, including Geographically Weighted Regression (GWR) and
 spatial random forests, which typically report point-accuracy metrics alone.
-In contrast to GeoConformal prediction \citep{Lou+Luo+Meng:2025}, a
-model-agnostic uncertainty framework, \pkg{smelt-ml} ships a concrete,
-spatially-localized split-conformal implementation composable with
-Geographical-\pkg{XGBoost}.
+GeoConformal prediction \citep{Lou+Luo+Meng:2025} is model-agnostic in the
+same way; \pkg{smelt-ml} provides a spatially localized variant next to the
+local model and the spatial resampling, so that the three are used together.
 
 \subsection{Case study: housing prices in King County, step by step}
 \label{sec:casestudy}
@@ -1140,7 +1204,7 @@ identical.
 We have presented \pkg{smelt-ml}, a \proglang{Rust} framework that uniquely
 integrates spatial modeling (Geographical-\pkg{XGBoost}), spatial
 cross-validation, and conformal prediction in a single composable pipeline,
-a combination not available in any other ML framework. On the performance
+a combination that, to our knowledge, no other package offers. On the performance
 side, our gradient boosting implementations achieve competitive speed with
 the official \proglang{C++} libraries at research-typical scales
 ($n \leq 10{,}000$) while consuming an order of magnitude less memory.
