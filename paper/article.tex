@@ -26,26 +26,24 @@
 \Shorttitle{\pkg{smelt-ml}: Spatial ML with Uncertainty in \proglang{Rust}}
 
 \Abstract{
-We present \pkg{smelt-ml}, an open-source machine learning framework
-implemented entirely in \proglang{Rust} that uniquely integrates spatial
-modeling, distribution-free uncertainty quantification, and gradient boosting
-in a single, memory-safe package. The framework provides 27 supervised
-learners, clustering, causal inference, survival analysis, and the first
-\proglang{Rust} implementation of Geographical-\pkg{XGBoost} using spatial
-cross-validation and conformal prediction. These components enable end-to-end
-spatially-aware predictive workflows with guaranteed prediction interval
-coverage. They are callable from \proglang{Python} via \pkg{PyO3} bindings,
-while remaining free of \proglang{Python} or \proglang{R} runtime dependencies
-in their core. The gradient boosting implementations employ cache-optimized
-column-major histogram accumulation with \code{u8} packing and a histogram
-subtraction trick. On single-threaded benchmarks ($n$ from 500 to 100{,}000,
-10 runs, mean $\pm$ std), the \pkg{CatBoost}-inspired implementation matches or
-exceeds the official \proglang{C++} library for classification
-(1.0--1.4$\times$) and is within 0.8--1.2$\times$ for regression, while
-\pkg{XGBoost} is competitive at $n \leq 10{,}000$. Memory consumption is
-23--41$\times$ lower than the \proglang{C++} libraries. The composable,
-trait-based architecture is inspired by \pkg{mlr3} and \pkg{scikit-learn},
-with zero \code{unsafe} blocks across 45{,}000+ lines of code.
+\pkg{smelt-ml} is an open-source machine learning framework written in
+\proglang{Rust}, with \proglang{Python} bindings, for spatial prediction with
+uncertainty. It combines three components that otherwise have to be assembled
+from separate packages: Geographical-\pkg{XGBoost}, a locally weighted ensemble
+of gradient-boosted trees in which the relationships between predictors and
+response vary across space; spatial cross-validation by blocks and by buffers,
+with Moran's $I$ of the residuals as a diagnostic; and conformal prediction
+intervals, including a spatially localized variant. The components share one
+interface, so that a local model is resampled, tuned, and calibrated like any
+other learner, and a \proglang{Python} module applies the same resampling,
+diagnostics, and calibration to learners from \pkg{scikit-learn} and
+\proglang{R}. The paper states the statistical models, shows the pipeline step
+by step on housing prices and on soil heavy metals, and compares the
+implementation with the reference packages \pkg{geoxgboost}, \pkg{gstat}, and
+\pkg{xgboost} on the same folds. Around the spatial pipeline, the framework
+provides more than 30 supervised learners, including its own implementations of
+three gradient boosting variants, in memory-safe code without \code{unsafe}
+blocks.
 }
 
 \Keywords{machine learning, gradient boosting, \proglang{Rust}, spatial modeling, conformal prediction, uncertainty quantification, software}
@@ -270,7 +268,7 @@ Bayesian tuning                & \checkmark     & ---        & \checkmark$^f$ & 
 Statistical tests (Wilcoxon, Friedman) & \checkmark & --- & \checkmark$^g$ & \checkmark \\
 \midrule
 Language                       & \proglang{Rust} & \proglang{Rust} & \proglang{Python} & \proglang{R} \\
-Supervised learners            & 27             & 9          & 40+            & 30+$^c$    \\
+Supervised learners            & 30+            & 9          & 40+            & 30+$^c$    \\
 \code{unsafe} blocks           & 0              & ---        & N/A            & N/A        \\
 \bottomrule
 \end{tabular}
@@ -287,50 +285,37 @@ $^m$Via \pkg{spml}; otherwise group folds built by the user.}
 
 \subsection{Contributions and outline} \label{sec:contributions}
 
-%% TODO(JSS resubmission): contributions and abstract still carry the timing claims of the first submission;
-%% rewrite once Sections 3--5 are final (timing now lives in the supplementary material).
-
 To address these gaps, we present \pkg{smelt-ml}, a \proglang{Rust} machine
-learning framework built around an integrated spatial pipeline. This
-general-purpose architecture ensures the pipeline remains composable,
-high-performance, and memory-safe. Specifically, we make three primary
-contributions:
+learning framework built around a spatial pipeline. Its contributions are
+three:
 
 \begin{enumerate}
-\item We develop an \textbf{integrated spatial ML pipeline} that uniquely
-  combines Geographical-\pkg{XGBoost}, spatial cross-validation, and conformal
-  prediction in a single composable framework, enabling spatially-aware
-  modeling with distribution-free uncertainty quantification without external
-  dependencies.
-\item We build a \textbf{native \proglang{Rust} framework} of 27 supervised
-  learners plus clustering, causal inference, and survival analysis, all
-  accessible (including Geographical-\pkg{XGBoost}) from \proglang{Python}
-  through \pkg{PyO3} bindings.
-\item We deliver \textbf{high-performance, memory-safe execution}:
-  cache-optimized gradient boosting (column-major histograms, \code{u8}
-  packing) competitive with official \proglang{C++} libraries at research
-  scales ($n \leq 10{,}000$), an order-of-magnitude reduction in memory, which
-  matters for embedded and memory-constrained deployments, and zero
-  \code{unsafe} blocks across the codebase.
+\item A \textbf{spatial pipeline in one package}: Geographical-\pkg{XGBoost},
+  spatial cross-validation with a residual autocorrelation diagnostic, and
+  conformal prediction intervals share one interface, so that the local model
+  takes part in resampling, tuning, and calibration like any other learner. To
+  our knowledge, no other package provides the three together
+  (Section~\ref{sec:software_review}).
+\item An \textbf{implementation that can be checked}: the statistical models
+  are stated in full (Section~\ref{sec:models}), each spatial learner is
+  compared with its reference implementation on geographical data and on the
+  same folds, namely \pkg{geoxgboost}, \pkg{gstat}, and \pkg{xgboost}, and a
+  \proglang{Python} module runs learners from \pkg{scikit-learn} and
+  \proglang{R} through the same resampling, diagnostics, and calibration, so
+  that existing models do not have to be re-implemented to be validated
+  spatially.
+\item A \textbf{general-purpose framework in \proglang{Rust}} around the
+  pipeline: more than 30 supervised learners, among them the framework's own
+  implementations of three gradient boosting variants, together with
+  preprocessing, tuning, and statistical tests, without \code{unsafe} blocks
+  and available from \proglang{Python} through \pkg{PyO3} bindings.
 \end{enumerate}
 
-We validate the framework using the King County housing dataset for
-Geographical-\pkg{XGBoost}, checked against the original \pkg{geoxgboost}
-package, and public benchmark datasets for the remaining learners, showing
-accuracy comparable to \pkg{scikit-learn}.
-
-Ultimately, \pkg{smelt-ml} empowers researchers and practitioners to move
-beyond disjointed, error-prone workflows. By combining 27 supervised learners,
-causal and oblique forests, survival analysis, and streaming models with
-Geographical-\pkg{XGBoost}, spatial cross-validation, and conformal prediction,
-the framework provides a unified environment for high-stakes spatial
-analytics. Users can scale from exploratory spatial data analysis to robust
-prediction and reliable uncertainty quantification, all within a single,
-memory-safe, and dependency-free \proglang{Rust} ecosystem. The system
-integrates with \proglang{Python} through its \pkg{PyO3} bindings (published
-on PyPI), giving users the flexibility to combine \pkg{smelt-ml} with the
-broader scientific-\proglang{Python} ecosystem while retaining \proglang{Rust}'s
-performance and memory safety.
+The pipeline is demonstrated on two data sets: housing prices in King County,
+where the local model lowers the prediction error and the listing shows every
+step with its output (Section~\ref{sec:casestudy}), and zinc in the Meuse
+floodplain, a small geostatistical sample on which kriging is the established
+method and the local model brings no gain (Section~\ref{sec:meuse}).
 
 The paper is organized as follows. Section~\ref{sec:models} states the
 statistical models and methods: gradient-boosted trees,
@@ -417,7 +402,8 @@ let model = pipe.train_classif(&task).unwrap();
 
 \subsection{Implemented algorithms}
 
-Table~\ref{tab:learners} summarizes the 27 supervised learners. Beyond standard
+Table~\ref{tab:learners} summarizes the main supervised learners
+(Table~\ref{tab:model_families} arranges them by model family). Beyond standard
 algorithms, \pkg{smelt-ml} includes Geographical-XGBoost
 \citep{Grekousis:2025}, Oblique Forest (SPORF) \citep{Tomita+Browne+Shen:2020},
 Explainable Boosting Machine (EBM), streaming Hoeffding Trees, and Dynamic
@@ -1201,64 +1187,56 @@ identical.
 
 \section{Summary and discussion} \label{sec:summary}
 
-We have presented \pkg{smelt-ml}, a \proglang{Rust} framework that uniquely
-integrates spatial modeling (Geographical-\pkg{XGBoost}), spatial
-cross-validation, and conformal prediction in a single composable pipeline,
-a combination that, to our knowledge, no other package offers. On the performance
-side, our gradient boosting implementations achieve competitive speed with
-the official \proglang{C++} libraries at research-typical scales
-($n \leq 10{,}000$) while consuming an order of magnitude less memory.
-\proglang{Rust}'s ownership model guarantees no pointer aliasing
-(\code{\&mut} is unique), which may enable LLVM to apply more aggressive
-optimizations than in \proglang{C++} where aliasing must be assumed unless
-explicitly annotated with \code{restrict}. Separately, compiling with
-\code{target-cpu=native} (enabling AVX2/SSE4.2) yields a 24\% speedup for
-\pkg{XGBoost} at $n = 10{,}000$, confirming that auto-vectorization
-contributes meaningfully to the observed performance.
+We have presented \pkg{smelt-ml}, a \proglang{Rust} framework with
+\proglang{Python} bindings that brings together Geographical-\pkg{XGBoost},
+spatial cross-validation, and conformal prediction, a combination that, to our
+knowledge, no other package offers. The three components are separate types
+behind common interfaces: a resampling strategy, a measure, and a learner that
+reads its coordinates from the task. A local model therefore takes part in
+cross-validation, tuning, and calibration without code written for the purpose,
+and the validation scheme is changed with one argument.
 
-\pkg{smelt-ml} provides a comprehensive ML toolkit for \proglang{Rust}. It
-offers 27 supervised learners for regression and classification, together with
-clustering (K-Means, DBSCAN, Isolation Forest), causal inference, and survival
-analysis, all accessible from \proglang{Python} through \pkg{PyO3} bindings.
-Its three contributions are (1)~an integrated, spatially-aware pipeline that
-unifies Geographical-\pkg{XGBoost}, spatial cross-validation, and
-distribution-free conformal prediction through a common trait system; (2)~the
-first native \proglang{Rust} implementations of these three components, inside
-the most complete ML framework available in \proglang{Rust}; and
-(3)~high-performance, memory-safe execution, with cache-optimized gradient
-boosting competitive with the official \proglang{C++} libraries at research
-scales and an order-of-magnitude lower memory footprint. The framework contains
-zero \code{unsafe} blocks across 45{,}000+ lines of code. Memory safety and
-high performance are therefore not mutually exclusive. The test suite has more
-than 760 unit and integration tests. They cover all learners, preprocessing,
-resampling, tuning, serialization, and edge cases such as empty datasets,
-single-sample inputs, NaN features, and multiclass targets, plus convergence
-checks against \pkg{scikit-learn}.
+The two case studies show what this gives and where it stops. On the King
+County housing data, Geographical-\pkg{XGBoost} lowers the prediction error of
+the global model by about a fifth under both random folds and spatial blocks,
+the residual Moran's $I$ shows how much spatial structure each model leaves,
+and the conformal intervals reach their nominal coverage within the sampling
+error of the test set. On the Meuse data, with 153 sites, the local model does
+not improve on the global one, and the ranking of the learners is reversed
+between random folds, where kriging is the most accurate, and spatial blocks,
+where the tree models are. The implementation agrees with its references on
+both data sets: with \pkg{geoxgboost} for Geographical-\pkg{XGBoost}, with
+\pkg{gstat} for regression kriging, and with the official \pkg{xgboost} for the
+boosting engine under spatial folds.
 
-The primary use cases for \pkg{smelt-ml} over established \proglang{Python}
-alternatives are: (1)~\proglang{Rust} applications requiring embedded ML
-without \proglang{Python} runtime dependencies (e.g., web services, CLI tools,
-edge devices); (2)~spatial ML workflows where the integrated pipeline of
-Geographical-\pkg{XGBoost}, spatial CV, and conformal prediction eliminates
-multi-package orchestration; (3)~safety-critical systems where zero
-\code{unsafe} blocks and compile-time thread safety are requirements; and
-(4)~memory-constrained environments where the 23--41$\times$ memory reduction
-is operationally significant.
+The intended uses are spatial prediction workflows in which resampling, local
+modeling, and uncertainty have to be consistent with each other; the spatial
+validation and calibration of models that already exist in
+\proglang{Python} or \proglang{R}, through \code{smelt.interop}; and
+\proglang{Rust} applications that need machine learning without a
+\proglang{Python} or \proglang{R} runtime.
 
-Limitations include the performance gap on datasets beyond 10{,}000 samples
-(where \proglang{C++} libraries increasingly outperform \pkg{smelt-ml} due to
-SIMD intrinsics, hardware-specific memory management, and GPU backends;
-see the supplementary material), the absence of GPU support, and the
-simplified scope of the \pkg{CatBoost} and \pkg{LightGBM} implementations
-(see Section~\ref{sec:catboost_scope}). All
-benchmarks were conducted on a single hardware platform (Intel i7-1270P);
-cache-dependent optimizations may yield different relative performance on
-architectures with different cache hierarchies (e.g., AMD, Apple Silicon).
+The software has limits that the user should know. Geographical-\pkg{XGBoost}
+is implemented with the adaptive kernel only, and it needs enough observations
+per neighborhood: the bandwidth search does not consider neighborhoods of fewer
+than 30 observations, and on small samples the local models add little. \code{KrigingHybrid} fits its variogram to the
+training residuals of the base learner, which suits base learners that do not
+interpolate the training data and not flexible ones (Section~\ref{sec:meuse}).
+The module \code{smelt.interop} handles regression only, and a model in
+\proglang{R} is refitted at every prediction call. The conformal guarantees
+hold under exchangeability, which spatial data satisfy only approximately; the
+localized variant reduces the problem and does not remove it. The gradient
+boosting engines implement the core of each algorithm and not every feature of
+the official libraries (Section~\ref{sec:catboost_scope}); they have no GPU
+support, and on large data sets they are slower than the official
+\proglang{C++} libraries. Timing, scaling, and memory results are reported in
+the supplementary material.
 
-Categorical features are handled via three mechanisms: \code{OneHotEncoder} and
-\code{LabelEncoder} as preprocessing transformers (applicable to any learner),
-and \code{CatBoost}'s native ordered target statistics (which encode
-categoricals during training without a separate preprocessing step).
+The framework has no \code{unsafe} blocks in about 47{,}000 lines of
+\proglang{Rust}, and its test suite has more than 800 unit and integration
+tests, which cover the learners, preprocessing, resampling, tuning, and
+serialization, edge cases such as empty data sets, single-sample inputs, and
+missing values, and comparisons with reference implementations.
 
 The crate follows semantic versioning. The benchmarks in this paper were run
 with version 1.3.0; the code-size, test, and feature-coverage figures refer to
