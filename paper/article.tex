@@ -591,12 +591,12 @@ Hessian by them. This is the weighted objective of Eq.~13 in
 \citet{Grekousis:2025} and what the functions \fct{gxgb} and
 \fct{optimize\_bw} of \pkg{geoxgboost} do through the \code{sample\_weight}
 argument of the \pkg{XGBoost} regressor, so the two packages compute the same
-gradients; Section~\ref{sec:models_gxgb} lists the three points in which the
+gradients; Section~\ref{sec:models_gxgb} lists the points in which the
 implementations differ. The neighborhood size is set with
 \fct{with\_bandwidth} or chosen by the leave-one-out criterion, either
 exhaustively (\fct{select\_bandwidth}) or with the faster search
 (\fct{search\_bandwidth}). The blend weight is fixed with \fct{with\_alpha} or,
-by default, set per location. \fct{train\_geo} returns a
+by default, set per location (Equation~\ref{eq:gxgb_alpha}). \fct{train\_geo} returns a
 \code{TrainedGeoXGBoost}, whose \fct{predict\_spatial} takes the covariates and
 the coordinates of the prediction locations and whose \fct{local\_importances}
 returns the feature importance of every local model. To our knowledge, this is

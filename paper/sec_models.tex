@@ -86,7 +86,8 @@ $b$. In both cases the bi-square kernel gives the weights
   \omega_{ij} = \left(1 - \frac{d_{ij}^2}{b_i^2}\right)^{2},
   \qquad j \in \mathcal{N}_i ,
 \end{equation}
-and $\omega_{ij} = 0$ otherwise \citep[Eq.~10]{Grekousis:2025}.
+and $\omega_{ij} = 0$ otherwise. This is the kernel of \citet[Eq.~10]{Grekousis:2025}
+in the form computed by \pkg{geoxgboost}, with both squares.
 
 \paragraph{Local models.} The local model $F_i$ at location $i$ is the model of
 Equation~\ref{eq:gbt}, fitted with the objective of Equation~\ref{eq:gbt_obj}
@@ -103,9 +104,21 @@ models \citep[Eq.~19]{Grekousis:2025},
   \qquad 0 \le \alpha_i \le 1 .
 \end{equation}
 The weight $\alpha_i$ is either fixed by the
-user or set per location by comparing the out-of-sample errors of the local
-and the global model at $i$ \citep[Eq.~20]{Grekousis:2025}: when the local
-model is the more accurate, the prediction is local only ($\alpha_i = 1$).
+user, the same at every location, or set per location from the out-of-sample
+errors of the two models at $i$ \citep[Eq.~20]{Grekousis:2025}. Let
+$e_i^{\mathrm{loc}} = \lvert y_i - F_i(\mathbf{x}_i) \rvert$, which is
+out-of-sample because $i \notin \mathcal{N}_i$, and
+$e_i^{\mathrm{gl}} = \lvert y_i - F_G^{(-i)}(\mathbf{x}_i) \rvert$, where
+$F_G^{(-i)}$ is a global model fitted without observation $i$. When the local
+model is at least as accurate, $e_i^{\mathrm{loc}} \le e_i^{\mathrm{gl}}$, the
+prediction is local only, $\alpha_i = 1$. Otherwise Eq.~20 allows any value in
+$[0, 1]$; \pkg{smelt-ml} sets
+\begin{equation} \label{eq:gxgb_alpha}
+  \alpha_i = \frac{e_i^{\mathrm{gl}}}{e_i^{\mathrm{loc}}},
+  \qquad e_i^{\mathrm{loc}} > e_i^{\mathrm{gl}},
+\end{equation}
+so that the weight of the local model decreases continuously with its relative
+error.
 At a new location $\mathbf{u}_0$, the local model and weight of the nearest
 training location are used, and the global model is evaluated at
 $\mathbf{x}_0$.
@@ -118,7 +131,11 @@ leave-one-out criterion of the local models alone \citep[Eq.~11]{Grekousis:2025}
   \qquad \hat{k} = \operatorname*{arg\,min}_{k \ge 30} \mathrm{CV}(k)
 \end{equation}
 where $F_i^{(k)}$ is the local model fitted with
-$k$ neighbours. The global model and $\alpha$ play no part in this choice.
+$k$ neighbours. \citet{Grekousis:2025} writes the criterion as the sum of the
+squared errors, the cross-validation score used for geographically weighted
+regression \citep{Farber+Paez:2007}; Equation~\ref{eq:gxgb_cv} is its root
+mean, which has the same minimizer and is on the scale of the response. The
+global model and $\alpha$ play no part in this choice.
 Every evaluation of $\mathrm{CV}(k)$ fits $n$ local models, so the search is the
 dominant cost of the method. \pkg{smelt-ml} offers the exhaustive search over a
 grid of $k$ and a faster search that returns the same minimizer on the data we
@@ -146,18 +163,31 @@ value of the $L_1$ penalty, which refits the same model on all neighbours; the
 cross-validated $R^2$ that this produces is reported as a local diagnostic and
 does not enter the prediction. \pkg{smelt-ml} fits each local model once.
 (iii) The trees are grown by different histogram engines, so the fitted values
-differ at the level of the tree construction. Section~\ref{sec:geoxgb_validation}
+differ at the level of the tree construction. (iv) When $\alpha_i$ is set per
+location and the local model is the less accurate one, \pkg{geoxgboost} uses
+the value of \code{alpha\_wt} given by the user, whereas \pkg{smelt-ml} uses
+Equation~\ref{eq:gxgb_alpha}; and the global error $e_i^{\mathrm{gl}}$ comes
+from a global model refitted without observation $i$ in \pkg{geoxgboost} and
+from five-fold out-of-fold predictions in \pkg{smelt-ml}. With a fixed
+$\alpha$, as in all the analyses of this paper, the two coincide. Section~\ref{sec:geoxgb_validation}
 quantifies the agreement of the two implementations.
 
 \paragraph{Relation to other local models.} Geographically weighted regression
 uses the same kernel weights in a weighted least-squares fit of a linear model
 at each location \citep{Fotheringham+Brunsdon+Charlton:2002}, so its local
-models are linear and have a closed form. Geographical random forests fit an
-unweighted random forest to the neighbours of each location and blend it with a
-global forest \citep{Georganos+Grippa+Gadiaga:2021}. Geographical-\pkg{XGBoost}
-keeps the kernel weighting of geographically weighted regression and the local
-tree ensembles of geographical random forests, and its local models are
-boosted rather than bagged.
+models are linear and have a closed form. Geographical random forests fit a
+random forest to the neighbours of each location, with the same kind of kernel
+weights in the current version of \pkg{SpatialML}, and a global forest
+alongside \citep{Georganos+Grippa+Gadiaga:2021, SpatialML:2026}. There the
+two are combined only when predicting, with weights that the user gives at
+that moment (by default the local forest alone), and the reported fit is that
+of the local forests. In Geographical-\pkg{XGBoost} the combination is part of
+the fitted model: $\alpha_i$ is set at every training location, and the fit
+reported for the training data is that of the ensemble.
+Geographical-\pkg{XGBoost} thus keeps the kernel weighting of geographically
+weighted regression and the local tree ensembles of geographical random
+forests, with local models that are boosted rather than bagged and blended
+with the global model throughout.
 
 \subsection{Spatial cross-validation and residual autocorrelation}
 \label{sec:models_cv}

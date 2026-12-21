@@ -384,7 +384,11 @@ pulled from `docs/roadmap_checklist.md` (Prioridad 4).
 
 Same model and same gradient computation (both pass the bi-square weights as
 sample weights, which scale gradient and Hessian; Eq. 13). Differences found
-while writing the JSS Section 2 (`paper/sec_models.tex`), all pending George:
+while writing the JSS Section 2 (`paper/sec_models.tex`). George reviewed Section 2 on
+2026-12-21: smelt's rule for the adaptive alpha is the one described in the paper (his call:
+"use your way"), and the differences are listed in the paragraph "Correspondence with the
+reference implementation". The printed Eq. 10 of Grekousis (2025) lacks the outer square; both
+codes compute `(1 - d^2/b^2)^2`. Differences:
 - **Adaptive alpha (Eq. 20), local model worse**: geoxgboost (`gxgb`, ~line 635)
   uses the user's `alpha_wt`; smelt uses `e_global / e_local`
   (`geo_xgboost.rs:1169-1185`). Global error: geoxgboost refits without point i;
