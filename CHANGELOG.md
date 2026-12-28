@@ -12,6 +12,27 @@ patch; defensible as a bug fix, not a precedent to repeat).
 
 ## [Unreleased]
 
+### Added — area of applicability (AOA) and kNNDM cross-validation, with parity against CAST (2026-12-25)
+
+- **`applicability::TrainDI`** — dissimilarity index and area of
+  applicability of Meyer & Pebesma (2021). `TrainDI::fit(train, weight,
+  folds)` + `predict(newdata) -> AoaResult { di, aoa }`. CV-aware training
+  DI (nearest neighbour within the training set of the point's own test
+  fold) and CAST's threshold `min(Q3 + 1.5·IQR, max)` — not the 0.95
+  quantile of the 2020 preprint. Euclidean only; Mahalanobis, LPD and
+  categorical predictors are not implemented.
+- **`resample::Knndm`** — kNNDM CV (Linnenbrink et al. 2024, GMD) in
+  geographical space with Ward.D2 hierarchical clustering; implements
+  `Resample`, and `fit()` returns the full diagnostics (`Gj`, `Gij`, `Gj*`,
+  `W`, `q`, KS statistic/p-value, the W of every grid value). The KS p-value
+  is always asymptotic (`ks_exact_in_r` flags the cases where R uses the
+  exact one); the random-CV branch uses this crate's RNG.
+- **`tests/cast_parity.rs`** — 18 AOA and 18 kNNDM cases against CAST 1.1.2
+  (`tests/parity/cast_reference.R` regenerates the fixtures): training DI,
+  `d̄`, threshold, DI/AOA of 1,600 new points, `Gj`, `Gij`, KS, selected `q`,
+  `W`, fold partition and `Gj*`, all within 1e-10. Two deliberate mutations
+  (threshold factor, fold dealing order) were checked to fail the test.
+
 ### Added — task-carried coordinates: spatial learners and measures in the ordinary benchmark/tuning loops (2026-11-14)
 
 - **`RegressionTask::with_coords` / `ClassificationTask::with_coords`** attach

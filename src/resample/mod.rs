@@ -1,6 +1,7 @@
 //! Resampling strategies: cross-validation (plain, repeated, leave-one-out),
 //! holdout, bootstrap, spatial, stratified, group, time-series.
 
+pub mod knndm;
 pub mod spatial;
 pub mod stratified;
 pub mod time_series;
@@ -10,6 +11,7 @@ use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
 
+pub use knndm::{Knndm, KnndmResult};
 pub use spatial::{SpatialBlockCV, SpatialBufferCV};
 pub use stratified::{GroupCV, StratifiedCV};
 pub use time_series::TimeSeriesCV;

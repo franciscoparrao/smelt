@@ -38,6 +38,7 @@
 //! assert!(acc > 0.0);
 //! ```
 
+pub mod applicability;
 pub mod benchmark;
 pub mod benchmark_design;
 pub mod causal;
