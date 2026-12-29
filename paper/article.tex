@@ -7,6 +7,8 @@
 \usepackage{amssymb}
 \usepackage{amsmath}
 \usepackage{graphicx}
+% Release of smelt-ml tagged for the resubmission.
+\newcommand{\smeltversion}{3.2.2}
 
 \newcommand{\class}[1]{`\code{#1}'}
 \newcommand{\fct}[1]{\code{#1()}}
@@ -180,7 +182,7 @@ the \proglang{Python} package \pkg{geoconformal}.
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{llp{4.1cm}p{3.1cm}p{2.9cm}}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{1.1cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.6cm}}
 \toprule
 Package & Env. & Geographically local model & Spatial resampling & Conformal intervals \\
 \midrule
@@ -254,7 +256,7 @@ Oblique Forest (SPORF)         & \checkmark     & ---        & ---            & 
 Decision Tree                  & \checkmark     & \checkmark & \checkmark     & \checkmark \\
 Linear / Logistic / Ridge      & \checkmark     & \checkmark & \checkmark     & \checkmark \\
 KNN / Naive Bayes              & \checkmark     & \checkmark & \checkmark     & \checkmark \\
-SVM (kernel)                   & Linear         & \checkmark & \checkmark     & \checkmark \\
+SVM (linear and kernel)        & \checkmark     & \checkmark & \checkmark     & \checkmark \\
 Neural Networks                & ---            & ---        & \checkmark     & \checkmark$^c$ \\
 K-Means / DBSCAN               & \checkmark     & \checkmark & \checkmark     & \checkmark \\
 PCA                            & \checkmark     & \checkmark & \checkmark     & \checkmark \\
@@ -402,34 +404,17 @@ let model = pipe.train_classif(&task).unwrap();
 
 \subsection{Implemented algorithms}
 
-Table~\ref{tab:learners} summarizes the main supervised learners
-(Table~\ref{tab:model_families} arranges them by model family). Beyond standard
-algorithms, \pkg{smelt-ml} includes Geographical-XGBoost
-\citep{Grekousis:2025}, Oblique Forest (SPORF) \citep{Tomita+Browne+Shen:2020},
-Explainable Boosting Machine (EBM), streaming Hoeffding Trees, and Dynamic
-Ensemble Selection (KNORA-E).
-
-\begin{table}[t!]
-\centering
-\small
-\begin{tabular}{lp{8.6cm}cc}
-\toprule
-Category & Algorithm & Classif. & Regress. \\
-\midrule
-Trees       & Decision Tree, Oblique Tree/Forest & \checkmark & \checkmark \\
-Ensembles   & Random Forest \citep{Breiman:2001}, Extra Trees, Bagging, Stacking & \checkmark & \checkmark \\
-            & AdaBoost \citep{Freund+Schapire:1997}, Dynamic Ensemble Selection \citep{Ko+Sabourin+Britto:2008} & \checkmark & \\
-Boosting    & XGBoost, LightGBM, CatBoost$^\dagger$ & \checkmark & \checkmark \\
-            & Gradient Boosting \citep{Friedman:2001}, Quantile GB, EBM \citep{Lou+Caruana+Gehrke:2012} & \checkmark & \checkmark \\
-Linear      & Linear/Logistic Regression, Ridge, Lasso, Elastic Net & \checkmark & \checkmark \\
-Other       & KNN, Gaussian NB, Linear SVM, Hoeffding Tree \citep{Domingos+Hulten:2000} & \checkmark & \checkmark \\
-Spatial     & Geographical-XGBoost \citep{Grekousis:2025} & & \checkmark \\
-\bottomrule
-\end{tabular}
-\caption{\label{tab:learners} Supervised learners in \pkg{smelt-ml}.
-$^\dagger$CatBoost-inspired symmetric GBM with ordered target statistics;
-see Section~\ref{sec:catboost_scope} for scope.}
-\end{table}
+Table~\ref{tab:model_families} lists the learners by model family. They include
+standard algorithms such as random forests \citep{Breiman:2001}, AdaBoost
+\citep{Freund+Schapire:1997}, and gradient boosting \citep{Friedman:2001}; the
+framework's own implementations of the \pkg{XGBoost}, \pkg{LightGBM}, and
+\pkg{CatBoost} algorithms, the last one a symmetric-tree model with ordered
+target statistics whose scope is given in Section~\ref{sec:catboost_scope}; and
+less common ones: Geographical-\pkg{XGBoost} \citep{Grekousis:2025}, Oblique
+Forest (SPORF) \citep{Tomita+Browne+Shen:2020}, the Explainable Boosting Machine
+\citep{Lou+Caruana+Gehrke:2012}, streaming Hoeffding trees
+\citep{Domingos+Hulten:2000}, and dynamic ensemble selection (KNORA-E)
+\citep{Ko+Sabourin+Britto:2008}.
 
 Additional modules provide: K-Means, DBSCAN \citep{Ester+Kriegel+Sander:1996}, and Isolation Forest \citep{Liu+Ting+Zhou:2008} (clustering/anomaly);
 Random Survival Forest with C-index \citep{Ishwaran+Kogalur+Blackstone:2008}
@@ -473,7 +458,7 @@ print(rmse_score(y_test, model.predict(X_test)))
 \end{CodeChunk}
 
 {\sloppy
-The bindings expose the learners of Table~\ref{tab:learners},
+The bindings expose the learners of Table~\ref{tab:model_families},
 Geographical-\pkg{XGBoost} (\code{GeoXGBoost}), conformal prediction
 (\code{SplitConformal}, \code{LocalizedConformal}), spatial resampling
 (\code{SpatialBlockCV}, \code{SpatialBufferCV}), Moran's $I$
@@ -567,9 +552,9 @@ on 200 sales and evaluated on another 200, the same for every learner. Boosted
 models use 100 trees of depth 4 and learning rate 0.1; forests use 500 trees.}
 \end{table}
 
-%% -- Spatial modelling and prediction -------------------------------------------
+%% -- Spatial modeling and prediction -------------------------------------------
 
-\section{Spatial modelling and prediction} \label{sec:spatial}
+\section{Spatial modeling and prediction} \label{sec:spatial}
 
 The central contribution of \pkg{smelt-ml} is the integration of spatial
 modeling, spatial resampling, and distribution-free uncertainty quantification
@@ -653,7 +638,7 @@ guarantee. The split conformal interval has the same width everywhere; the
 localized variant weights the calibration scores by their proximity to the
 prediction location, so that the width follows the local scale of the
 residuals. Such distribution-free, spatially
-localized uncertainty is absent not only from GeoXGBoost but from most spatial
+localized uncertainty is absent not only from Geographical-\pkg{XGBoost} but from most spatial
 regression paradigms, including Geographically Weighted Regression (GWR) and
 spatial random forests, which typically report point-accuracy metrics alone.
 GeoConformal prediction \citep{Lou+Luo+Meng:2025} is model-agnostic in the
@@ -800,12 +785,12 @@ Nominal & Model & Coverage & $q$ (log) & Interval as \% of price \\
 \caption{\label{tab:conformal} Split-conformal prediction intervals computed
 over the \emph{spatial} predictions (King County, log-price, projected UTM
 coordinates; 60\% fit / 20\% calibration / 20\% test, $n_\text{test} = 200$,
-seed 42; bandwidth 50 selected by the Eq.~11 leave-one-out criterion over
-candidates $\geq 30$; local/global blend $\alpha_{\mathrm{geo}} = 0.5$). The calibration set's
+seed 42; bandwidth 50 selected by the leave-one-out criterion of
+Equation~\ref{eq:gxgb_cv} over candidates $\geq 30$; local/global blend $\alpha_{\mathrm{geo}} = 0.5$). The calibration set's
 absolute residuals give the half-width $q$ at each nominal level, so
 $\hat y \pm q$ carries a finite-sample coverage guarantee for either model.
-Coverage lands on the nominal level for both (the guarantee, which is
-model-agnostic); at equal guaranteed coverage, Geo-\pkg{XGBoost}'s better local
+Coverage fluctuates around the nominal level for both, as expected with 200
+test points; at equal guaranteed coverage, Geo-\pkg{XGBoost}'s better local
 point accuracy (test RMSE 0.264 vs.\ 0.351) yields intervals 16--25\% narrower
 than the non-spatial baseline. The conformal step is $\approx 5$ lines of
 \proglang{numpy} (replication script \code{conformal\_intervals.py}), so the
@@ -953,21 +938,19 @@ learning rate 0.3. The two Geo-\pkg{XGBoost} implementations agree to
 $\Delta\text{RMSE} = 0.008$ and $\Delta$R$^2 = 0.014$; the small residual
 reflects the differing underlying \pkg{XGBoost} engines (pure \proglang{Rust}
 vs.\ official \proglang{C++}), a gap already visible in the non-spatial
-baselines. Training time is not compared here: \pkg{geoxgboost} performs an
-internal 5-fold nested cross-validation per local model that \pkg{smelt-ml} does
-not, so the two are not like-for-like; controlled timing benchmarks appear in the
+baselines. Training time is not compared here: \pkg{geoxgboost} fits each local model
+through a five-fold grid search (Section~\ref{sec:models_gxgb}) that
+\pkg{smelt-ml} does not perform, so the two are not like-for-like; controlled timing benchmarks appear in the
 supplementary material.}
 \end{table}
 
-The close agreement ($\Delta\text{RMSE} = 0.008$) confirms that
-\pkg{smelt-ml}'s implementation correctly reproduces the
-Geographical-\pkg{XGBoost} algorithm at its practical operating point. The small
+The two implementations agree closely ($\Delta\text{RMSE} = 0.008$) at this
+operating point, on one data set and one split. The small
 residual is expected because the underlying \pkg{XGBoost} engines differ (pure
 \proglang{Rust} vs.\ official \proglang{C++}); the non-spatial baselines differ
 by a comparable margin. Both Geo-\pkg{XGBoost} implementations improve
 substantially over the non-spatial baseline (RMSE 0.33 $\to$ 0.25,
-$\approx 24\%$ reduction), confirming the practical value of spatial modeling
-for geographically heterogeneous data.
+$\approx 24\%$ reduction) on these data.
 
 
 %% -- Gradient boosting implementation -------------------------------------------
@@ -1045,9 +1028,11 @@ workflows. Specifically:
 {\sloppy
 \textbf{CatBoost} implements oblivious (symmetric) trees and ordered target
 statistics \citep{Prokhorenkova+Gusev+Vorobev:2018}, but not the full
-$O(n^2)$ ordered boosting procedure. On a synthetic dataset with 100
-categorical levels, our implementation achieves 89.5\% accuracy vs.\ 89.8\%
-for the official library.\par}
+$O(n^2)$ ordered boosting procedure. On a synthetic data set with a
+categorical feature of 100 levels (2{,}000 rows, 10\% label noise, 80/20
+hold-out), our implementation reaches an accuracy of 89.5\% and the official
+library (\pkg{catboost}~1.2.8) 89.7\% on the same split (replication script
+\code{catboost\_categoricals.py}).\par}
 
 \textbf{LightGBM} implements leaf-wise growth and GOSS sampling
 \citep{Ke+Meng+Finley:2017}, but not Exclusive Feature Bundling (EFB) or
@@ -1061,11 +1046,7 @@ ordered boosting.
 \subsection{Feature comparison with official libraries} \label{sec:feature_compare}
 
 Table~\ref{tab:features} summarizes which features of the official libraries
-are implemented in \pkg{smelt-ml} and which are not. The table reflects the
-current release (3.2.1); the timing benchmarks in the supplementary material
-were run with version 1.3.0, which predates the native categorical splits, the
-early-stopping support in \pkg{LightGBM} and \pkg{CatBoost}, and the monotone
-constraints and alternative objectives in \pkg{XGBoost}.
+are implemented in \pkg{smelt-ml} and which are not, in release \smeltversion.
 
 \begin{table}[t!]
 \centering
@@ -1111,7 +1092,7 @@ Full ordered boosting$^*$    & \multicolumn{3}{c}{---} \\
 \bottomrule
 \end{tabular}
 \caption{\label{tab:features} Implemented features in \pkg{smelt-ml}'s gradient
-boosting engines (release 3.2.1). \checkmark\ = implemented, --- = not implemented.
+boosting engines (release \smeltversion). \checkmark\ = implemented, --- = not implemented.
 $^*$CatBoost's $O(n^2)$ per-sample model approximation.}
 \end{table}
 
@@ -1228,8 +1209,9 @@ hold under exchangeability, which spatial data satisfy only approximately; the
 localized variant reduces the problem and does not remove it. The gradient
 boosting engines implement the core of each algorithm and not every feature of
 the official libraries (Section~\ref{sec:catboost_scope}); they have no GPU
-support, and on large data sets they are slower than the official
-\proglang{C++} libraries. Timing, scaling, and memory results are reported in
+support, and in training time only the \pkg{CatBoost}-inspired engine matches
+the official \proglang{C++} library: the \pkg{LightGBM} engine is two to eight
+times slower, and the \pkg{XGBoost} engine is slower on large data sets. Timing, scaling, and memory results are reported in
 the supplementary material.
 
 The framework has no \code{unsafe} blocks in about 47{,}000 lines of
@@ -1238,9 +1220,10 @@ tests, which cover the learners, preprocessing, resampling, tuning, and
 serialization, edge cases such as empty data sets, single-sample inputs, and
 missing values, and comparisons with reference implementations.
 
-The crate follows semantic versioning. The benchmarks in this paper were run
-with version 1.3.0; the code-size, test, and feature-coverage figures refer to
-the current release, 3.2.1.
+The crate follows semantic versioning. The results of this paper and the
+training-time benchmarks of the supplementary material refer to release
+\smeltversion; the supplement states which of its other measurements were made
+with an earlier version.
 
 The software is available at \url{https://crates.io/crates/smelt-ml} under the
 MIT license, with source code at \url{https://github.com/franciscoparrao/smelt}.

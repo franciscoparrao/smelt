@@ -74,10 +74,10 @@ Section~\ref{sec:models_families} keeps the two families apart.
 
 Geographical-\pkg{XGBoost} \citep{Grekousis:2025} combines a global model,
 fitted to all observations, with a local model at every location, fitted to its
-neighbours with weights that decay with distance. The global model $F_G$ is the
+neighbors with weights that decay with distance. The global model $F_G$ is the
 model of Equation~\ref{eq:gbt} with $\omega_i = 1$.
 
-\paragraph{Spatial kernel.} With an adaptive kernel, the neighbourhood
+\paragraph{Spatial kernel.} With an adaptive kernel, the neighborhood
 $\mathcal{N}_i$ of location $i$ is its $k$ nearest observations, excluding $i$
 itself, and the bandwidth $b_i$ is the distance to the $k$-th of them. With a
 fixed kernel, $\mathcal{N}_i = \{j \ne i : d_{ij} < b\}$ for a common distance
@@ -86,14 +86,13 @@ $b$. In both cases the bi-square kernel gives the weights
   \omega_{ij} = \left(1 - \frac{d_{ij}^2}{b_i^2}\right)^{2},
   \qquad j \in \mathcal{N}_i ,
 \end{equation}
-and $\omega_{ij} = 0$ otherwise. This is the kernel of \citet[Eq.~10]{Grekousis:2025}
-in the form computed by \pkg{geoxgboost}, with both squares.
+and $\omega_{ij} = 0$ otherwise. This is the kernel of \citet[Eq.~10]{Grekousis:2025}.
 
 \paragraph{Local models.} The local model $F_i$ at location $i$ is the model of
 Equation~\ref{eq:gbt}, fitted with the objective of Equation~\ref{eq:gbt_obj}
 restricted to $\mathcal{N}_i$ and with $\omega_j = \omega_{ij}$
 \citep[Eq.~13]{Grekousis:2025}. By Equation~\ref{eq:gbt_leaf}, the kernel scales
-each neighbour's gradient and Hessian, so nearer observations pull harder on
+each neighbor's gradient and Hessian, so nearer observations pull harder on
 both the split choice and the leaf values. Because $i \notin \mathcal{N}_i$,
 $F_i(\mathbf{x}_i)$ is an out-of-sample prediction for observation $i$.
 
@@ -123,7 +122,7 @@ At a new location $\mathbf{u}_0$, the local model and weight of the nearest
 training location are used, and the global model is evaluated at
 $\mathbf{x}_0$.
 
-\paragraph{Bandwidth selection.} The neighbourhood size is chosen by the
+\paragraph{Bandwidth selection.} The neighborhood size is chosen by the
 leave-one-out criterion of the local models alone \citep[Eq.~11]{Grekousis:2025},
 \begin{equation} \label{eq:gxgb_cv}
   \mathrm{CV}(k) = \left( \frac{1}{n} \sum_{i=1}^{n}
@@ -131,7 +130,7 @@ leave-one-out criterion of the local models alone \citep[Eq.~11]{Grekousis:2025}
   \qquad \hat{k} = \operatorname*{arg\,min}_{k \ge 30} \mathrm{CV}(k)
 \end{equation}
 where $F_i^{(k)}$ is the local model fitted with
-$k$ neighbours. \citet{Grekousis:2025} writes the criterion as the sum of the
+$k$ neighbors. \citet{Grekousis:2025} writes the criterion as the sum of the
 squared errors, the cross-validation score used for geographically weighted
 regression \citep{Farber+Paez:2007}; Equation~\ref{eq:gxgb_cv} is its root
 mean, which has the same minimizer and is on the scale of the response. The
@@ -142,7 +141,7 @@ grid of $k$ and a faster search that returns the same minimizer on the data we
 tested: a coarse pass over the whole range (the criterion need not be unimodal),
 a golden-section refinement around its minimum, and early abandonment of
 candidates whose per-location errors are already significantly worse, by a
-paired $t$ statistic, than those of the best candidate so far. Neighbourhoods are
+paired $t$ statistic, than those of the best candidate so far. Neighborhoods are
 nested in $k$, so the distances from each location are sorted once and reused
 for every candidate.
 
@@ -155,11 +154,11 @@ weights of Equation~\ref{eq:bisquare} as \code{sample\_weight} to the
 \pkg{smelt-ml} passes them as observation weights to its own boosting engine,
 which does the same (Equation~\ref{eq:gbt_leaf}). The gradient computation is
 therefore identical. The remaining differences are of implementation, not of
-model. (i) With the adaptive kernel, the $k$-th neighbour defines $b_i$ and so
+model. (i) With the adaptive kernel, the $k$-th neighbor defines $b_i$ and so
 receives weight zero; \pkg{geoxgboost} keeps it in the local data set, whereas
 \pkg{smelt-ml} drops it, which leaves the gradient sums unchanged. (ii) In
 \pkg{geoxgboost}, each local model is fitted through a grid search over a single
-value of the $L_1$ penalty, which refits the same model on all neighbours; the
+value of the $L_1$ penalty, which refits the same model on all neighbors; the
 cross-validated $R^2$ that this produces is reported as a local diagnostic and
 does not enter the prediction. \pkg{smelt-ml} fits each local model once.
 (iii) The trees are grown by different histogram engines, so the fitted values
@@ -176,7 +175,7 @@ quantifies the agreement of the two implementations.
 uses the same kernel weights in a weighted least-squares fit of a linear model
 at each location \citep{Fotheringham+Brunsdon+Charlton:2002}, so its local
 models are linear and have a closed form. Geographical random forests fit a
-random forest to the neighbours of each location, with the same kind of kernel
+random forest to the neighbors of each location, with the same kind of kernel
 weights in the current version of \pkg{SpatialML}, and a global forest
 alongside \citep{Georganos+Grippa+Gadiaga:2021, SpatialML:2026}. There the
 two are combined only when predicting, with weights that the user gives at
@@ -219,9 +218,9 @@ distances in metres when the coordinates are declared as longitude and
 latitude, and a buffer that would leave a fold without training observations is
 an error rather than a silent empty fit. For a geographically local model used
 to describe how relationships vary across the sampled locations, rather than
-to predict at new ones, the neighbourhood of each location is part of the
+to predict at new ones, the neighborhood of each location is part of the
 model; the leave-one-out criterion of Equation~\ref{eq:gxgb_cv} is then the
-relevant validation, and spatial folds that empty the neighbourhoods answer a
+relevant validation, and spatial folds that empty the neighborhoods answer a
 different question.
 
 Whatever the validation scheme, remaining spatial structure in the residuals
@@ -233,7 +232,7 @@ $I$ of the residuals,
        {\sum_{i} (e_i - \bar{e})^2},
   \qquad S_0 = \sum_i \sum_j v_{ij},
 \end{equation}
-with spatial weights $v_{ij}$ ($k$ nearest neighbours, inverse distance or a
+with spatial weights $v_{ij}$ ($k$ nearest neighbors, inverse distance or a
 distance band, row-standardized), is reported with inference under the
 randomization assumption \citep{Cliff+Ord:1981} and, optionally, a permutation
 $p$~value. \code{MoranResiduals} computes it as a \code{Measure}, so it is
@@ -310,7 +309,7 @@ Gaussian process & \code{GaussianProcess} & Continuous
 Generative and instance-based & \code{GaussianNB}, \code{KNearestNeighbors}
   & Classes; $k$-NN also continuous
   & Closed-form class-conditional Gaussians; no fitting (stored data, brute-force
-    neighbour search) \\
+    neighbor search) \\
 Random-feature network & \code{ExtremeLearningMachine} & Continuous, classes
   & Random hidden layer, output weights by ridge least squares \\
 Single trees & \code{DecisionTree}, \code{ObliqueTree} & Continuous, classes
