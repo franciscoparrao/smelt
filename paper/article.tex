@@ -9,6 +9,8 @@
 \usepackage{graphicx}
 % Release of smelt-ml tagged for the resubmission.
 \newcommand{\smeltversion}{3.3.0}
+% Release of the Python bindings (PyPI: smelt-ml) that ships smelt.interop.
+\newcommand{\smeltpyversion}{0.9.0}
 
 \newcommand{\class}[1]{`\code{#1}'}
 \newcommand{\fct}[1]{\code{#1()}}
@@ -1233,15 +1235,32 @@ MIT license, with source code at \url{https://github.com/franciscoparrao/smelt}.
 
 \section*{Computational details}
 
-The results in this paper were obtained using \proglang{Rust}~1.89 with the
-\pkg{ndarray}~0.16, \pkg{rayon}~1.10, and \pkg{serde}~1.0 crates. Official
-\proglang{C++} libraries were accessed via \proglang{Python}~3.12 with
-\pkg{xgboost}~3.1, \pkg{lightgbm}~4.6, and \pkg{catboost}~1.2.
-\pkg{scikit-learn}~1.8 was used for accuracy validation.
-\proglang{Rust} code was compiled with \code{RUSTFLAGS="-C target-cpu=native"}
-in release mode. A complete replication package is provided in
-\code{paper/replication/} with a single script (\code{replicate.sh}) that
-reproduces all benchmark tables and figures.
+{\sloppy
+The results in this paper were obtained with \pkg{smelt-ml}~\smeltversion{},
+compiled with \proglang{Rust}~1.99 in release mode with
+\code{RUSTFLAGS="-C target-cpu=native"}; the crate depends on \pkg{ndarray}~0.16,
+\pkg{rayon}~1.10, \pkg{rand}~0.9, and \pkg{serde}~1.0. The \proglang{Python}
+results use the bindings \pkg{smelt}~\smeltpyversion{}, built from the same
+source with \pkg{PyO3}~0.24, under \proglang{Python}~3.12.\par}
+
+{\sloppy
+The reference implementations are \pkg{geoxgboost}~1.1.1, \pkg{xgboost}~3.1.1,
+\pkg{lightgbm}~4.6.0, \pkg{catboost}~1.2.8, and \pkg{scikit-learn}~1.8.0 in
+\proglang{Python}, with these versions pinned in the file
+\code{requirements.txt} of the replication material, and \pkg{gstat}~2.1-4 with
+\pkg{sp}~2.2-0 and \pkg{ranger}~0.17.0 in \proglang{R}~4.3.3. All computations
+were run on a laptop with an Intel Core i7-1270P processor and 40\,GB of
+memory under Ubuntu~24.04.\par}
+
+The replication material has a single entry point, the script
+\code{replicate.sh}, which reproduces every table and figure of the paper and
+of the supplement in about one hour. Its \code{README.md} lists, for each of
+them, the step of the script that produces it and the file it writes. The
+script runs inside a checkout of the repository or on its own, in which case
+it clones the tagged source of the package. The data sets of the case studies
+and of the comparison with \pkg{scikit-learn} are distributed with the source
+(directory \code{data/}). The two rows that call \proglang{R} need
+\code{Rscript} with the packages named above and are skipped if it is absent.
 
 
 \section*{Acknowledgments}
