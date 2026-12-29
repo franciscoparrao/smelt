@@ -53,11 +53,12 @@ Python 3.12 and the pinned packages in `requirements.txt`
 (`pip install -r requirements.txt`).
 
 ### Software versions
-The numbers in the manuscript were produced with xgboost 3.1.1, lightgbm
-4.6.0, catboost 1.2.8, scikit-learn 1.8.0 and geoxgboost 1.1.1; those are the
-pins in `requirements.txt`. Later versions of the comparison libraries change
-their timings and, for scikit-learn, some default solvers, so Table 13 should
-be re-derived with the pinned versions.
+The numbers in the manuscript were produced with scikit-learn 1.9.1, xgboost
+3.0.0, lightgbm 4.6.0, catboost 1.2.8 and geoxgboost 1.1.1; those are the pins
+in `requirements.txt`. geoxgboost 1.1.1 requires scikit-learn 1.9 or later and
+xgboost 3.0.0 or earlier, so one environment serves every part. Later versions
+of the comparison libraries change their timings and, for scikit-learn, some
+default solvers.
 
 ## Hardware
 

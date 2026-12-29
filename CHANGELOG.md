@@ -12,11 +12,15 @@ patch; defensible as a bug fix, not a precedent to repeat).
 
 ## [Unreleased]
 
-## [smelt-ml 3.3.0] - 2026-12-29
+## [smelt-ml 3.3.0] / [smelt-py 0.9.0] - 2026-12-29
 
 Minor release: new public API (task-carried coordinates, Moran's I, fast
 bandwidth search) and one behavior change in `SpatialBufferCV`. The Python
-bindings are not released with it; `smelt-py` keeps its own version.
+bindings move to 0.9.0: they expose those additions and add the module
+`smelt.interop` (`spatial_cv`, `ConformalizedRegressor`, `RscriptRegressor`),
+which applies spatial resampling, the residual Moran's I and conformal
+calibration to any regressor with `fit`/`predict`, including scikit-learn
+estimators and models fitted in R.
 
 ### Changed — LightGBM trains 2 to 3.4 times faster, with identical models (2026-12-28)
 

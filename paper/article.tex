@@ -524,8 +524,8 @@ same hyperparameters and the same five spatial blocks, give an RMSE of 0.357
 and 0.355, with a largest difference of 0.008 in any fold, and a residual
 Moran's $I$ of $+0.194$ and $+0.197$. The first and third rows also reproduce
 the figures that the \proglang{Rust} program of Section~\ref{sec:casestudy}
-obtains for the same models (Table~\ref{tab:casestudy}; the RMSE to three
-decimals, Moran's $I$ to within 0.001), so the two interfaces agree. All six learners share the calibration and test sets, which is why
+obtains for the same models (Table~\ref{tab:casestudy}; both the RMSE and
+Moran's $I$ to three decimals), so the two interfaces agree. All six learners share the calibration and test sets, which is why
 their coverage moves together (94.5\% to 96\% at a nominal 90\%); the
 intervals of Geographical-\pkg{XGBoost} are the narrowest.
 
@@ -540,7 +540,7 @@ Learner & Environment & RMSE & Moran's $I$ & Coverage & Width \\
 \midrule
 \pkg{XGBoost}                 & \pkg{smelt-ml} (\proglang{Rust})   & 0.357 & $+0.194$ & 95.0\% & 1.12 \\
 \pkg{XGBoost}                 & \pkg{xgboost} (\proglang{C++})     & 0.355 & $+0.197$ & 94.5\% & 1.09 \\
-Geographical-\pkg{XGBoost}    & \pkg{smelt-ml} (\proglang{Rust})   & 0.298 & $+0.236$ & 95.0\% & 0.85 \\
+Geographical-\pkg{XGBoost}    & \pkg{smelt-ml} (\proglang{Rust})   & 0.298 & $+0.235$ & 94.5\% & 0.85 \\
 Random forest                 & \pkg{scikit-learn}                 & 0.361 & $+0.210$ & 96.0\% & 1.20 \\
 Standardization + ridge       & \pkg{scikit-learn} pipeline        & 0.349 & $+0.262$ & 95.0\% & 1.18 \\
 Random forest                 & \pkg{ranger} (\proglang{R})        & 0.351 & $+0.260$ & 94.5\% & 1.15 \\
@@ -776,7 +776,7 @@ coverage: at 90\%, $\pm$54\% of the predicted price against $\pm$78\%.
 \toprule
 Nominal & Model & Coverage & $q$ (log) & Interval as \% of price \\
 \midrule
-80\% & Geo-\pkg{XGBoost} & 80.0\% & 0.337 & $\pm$40.0\% \\
+80\% & Geo-\pkg{XGBoost} & 79.5\% & 0.337 & $\pm$40.0\% \\
 80\% & \pkg{XGBoost}     & 75.5\% & 0.402 & $\pm$49.5\% \\
 90\% & Geo-\pkg{XGBoost} & 88.0\% & 0.434 & $\pm$54.3\% \\
 90\% & \pkg{XGBoost}     & 91.0\% & 0.577 & $\pm$78.1\% \\
@@ -1133,7 +1133,7 @@ California housing ($20{,}640 \times 8$) & Decision tree       & 0.726 & 0.715 &
 \bottomrule
 \end{tabular}
 \caption{\label{tab:accuracy} General-purpose learners of \pkg{smelt-ml} and
-of \pkg{scikit-learn}~1.8.0 under five-fold cross-validation (mean over the
+of \pkg{scikit-learn}~1.9.1 under five-fold cross-validation (mean over the
 folds; each package draws its own folds with seed 42, so the folds are not
 identical). ``Default'' is the \pkg{scikit-learn} estimator with its
 default settings. ``Matched'', for logistic regression, is the configuration
@@ -1244,8 +1244,8 @@ results use the bindings \pkg{smelt}~\smeltpyversion{}, built from the same
 source with \pkg{PyO3}~0.24, under \proglang{Python}~3.12.\par}
 
 {\sloppy
-The reference implementations are \pkg{geoxgboost}~1.1.1, \pkg{xgboost}~3.1.1,
-\pkg{lightgbm}~4.6.0, \pkg{catboost}~1.2.8, and \pkg{scikit-learn}~1.8.0 in
+The reference implementations are \pkg{geoxgboost}~1.1.1, \pkg{xgboost}~3.0.0,
+\pkg{lightgbm}~4.6.0, \pkg{catboost}~1.2.8, and \pkg{scikit-learn}~1.9.1 in
 \proglang{Python}, with these versions pinned in the file
 \code{requirements.txt} of the replication material, and \pkg{gstat}~2.1-4 with
 \pkg{sp}~2.2-0 and \pkg{ranger}~0.17.0 in \proglang{R}~4.3.3. All computations
