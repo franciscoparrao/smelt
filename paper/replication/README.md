@@ -1,6 +1,8 @@
 # Replication Package
 
-This directory contains scripts to reproduce all benchmark tables in the paper.
+This directory contains the scripts that reproduce every table and figure of the
+paper and of its supplement. Table numbers below are those of the revised
+manuscript; "Supplement" refers to the supplementary material.
 
 ## Quick start
 
@@ -22,24 +24,26 @@ PYTHON=.venv/bin/python bash replicate.sh D   # explicit interpreter
 
 | Manuscript element | Part / step | Command (run by replicate.sh) | Output |
 |---|---|---|---|
-| Table 2 and the case-study listing | D1 | `cargo run --release --example case_study_walkthrough` (the listing printed in the manuscript, verbatim) | `case_study_walkthrough_output.txt` |
-| Case study, extended comparison (RF, XGBoost + coordinates) | D1b | `cargo run --release --example case_study_king_county` | stdout |
-| Table 3, split-conformal intervals | D4 | `conformal_intervals.py` | stdout, `conformal_*.json` |
-| Interoperability table (learners from scikit-learn, xgboost and R in the spatial pipeline) | D5 | `interop_external_learners.py` (R row needs `Rscript` and the R package ranger) | `interop_external_learners_output.txt`, `interop_external_learners.json` |
-| Meuse case study (smelt-ml spatial learners against gstat) | D6 | `case_study_meuse.py` (gstat row needs `Rscript` and the R packages sp and gstat) | `case_study_meuse_output.txt`, `case_study_meuse.json` |
-| Table 4, Geo-XGBoost vs geoxgboost 1.1.1 | D2, D3 | `GXGB_ALPHA=0.5 cargo run --release --example validate_geoxgboost_blend`; `validate_geoxgboost_blend.py` | `geoxgb_validation_blend.json`, `smelt_geoxgb_test_preds_a05.csv` |
-| Figure 2, local-importance map | (demo) | `demo_geoxgboost.py`, `local_importance_map.py` | `figs/local_importance_map.png` |
-| Table 7, histogram-kernel ablation | C1 | `cargo run --release --example ablation_study` | stdout |
-| Tables 9-10, training time | A1, A2, A3 | `benchmark_cpp.py`; `cargo run --release --example benchmark_large`; `compare_results.py` | `benchmark_cpp_results.json`, `benchmark_rust_results.json`, `comparison_tables.txt` |
-| Figure 1, scaling | A4 | `plot_scaling.py` | `../scaling.pdf` |
-| Table 11, significance tests | A5 | `statistical_analysis.py` | `statistical_analysis.txt` |
-| Table 12, prediction time | B1, B2 | `cargo run --release --example benchmark_prediction`; `prediction_sklearn.py` | stdout |
-| Table 13, accuracy validation | B3, B4 | `cargo run --release --example accuracy_validation`; `accuracy_sklearn.py` | stdout |
-| CatBoost-inspired engine on a 100-level categorical feature (Section "Implementation scope") | B5, B6 | `cargo run --release --example catboost_categoricals`; `catboost_categoricals.py` | `catboost_categoricals_output.txt`, `catboost_categoricals.json` |
+| Table 4, learners from scikit-learn, xgboost and R in the spatial pipeline | D5 | `interop_external_learners.py` (the R row needs `Rscript` and the R package ranger) | `interop_external_learners_output.txt`, `interop_external_learners.json` |
+| Table 5 and the case-study listing (Section 4.3) | D1 | `cargo run --release --example case_study_walkthrough` (the listing printed in the manuscript, verbatim) | `case_study_walkthrough_output.txt` |
+| Table 6, split-conformal intervals | D4 | `conformal_intervals.py` | stdout |
+| Table 7, Meuse case study (smelt-ml spatial learners against gstat) | D6 | `case_study_meuse.py` (the gstat row needs `Rscript` and the R packages sp and gstat) | `case_study_meuse_output.txt`, `case_study_meuse.json` |
+| Table 8, Geographical-XGBoost against geoxgboost 1.1.1 | D2, D3 | `GXGB_ALPHA=0.5 cargo run --release --example validate_geoxgboost_blend`; `validate_geoxgboost_blend.py` | `geoxgb_validation_blend.json`, `smelt_geoxgb_test_preds_a05.csv` |
+| Table 10, general-purpose learners against scikit-learn | B3, B4 | `cargo run --release --example accuracy_validation`; `accuracy_sklearn.py` | stdout |
+| CatBoost-inspired engine on a 100-level categorical feature (Section 5.4) | B5, B6 | `cargo run --release --example catboost_categoricals`; `catboost_categoricals.py` | `catboost_categoricals_output.txt`, `catboost_categoricals.json` |
+| Supplement Tables 1-2, training time | A1, A2, A3 | `benchmark_cpp.py`; `RAYON_NUM_THREADS=1 cargo run --release --example benchmark_large`; `compare_results.py` | `benchmark_cpp_results.json`, `benchmark_rust_results.json`, `comparison_tables.txt` |
+| Supplement Figure 1, scaling | A4 | `plot_scaling.py` | `../scaling.pdf` |
+| Supplement Table 3, significance tests | A5 | `statistical_analysis.py` | `statistical_analysis.txt` |
+| Supplement Table 4, prediction time | B1, B2 | `cargo run --release --example benchmark_prediction`; `prediction_sklearn.py` | stdout |
+| Supplement Table 5, histogram-kernel ablation | C1 | `cargo run --release --example ablation_study` | stdout |
+| Extended King County comparison (not a table of the paper) | D1b | `cargo run --release --example case_study_king_county` | stdout |
 
-Scripts not in the table (`huasco_validation.py`, `revalidate_python.py`,
-`benchmark_rust_cooled.sh`) are auxiliary checks referenced in the text, not
-sources of a table.
+Tables 1 to 3 and 9 of the paper are descriptive and have no script.
+
+Scripts not in the table (`demo_geoxgboost.py`, `local_importance_map.py`,
+`validate_geoxgboost.py`, `huasco_validation.py`, `revalidate_python.py`,
+`benchmark_rust_cooled.sh`) are exploratory or auxiliary and are not needed for
+any table or figure.
 
 ## Requirements
 
@@ -101,42 +105,33 @@ See "Quick start" and the map above; `replicate.sh` prints the step label (A1, B
 
 | Part | What it reproduces | Scripts | Time |
 |---|---|---|---|
-| A | Training-time benchmarks (Tables 9-10), scaling figure (Figure 1), Wilcoxon and bootstrap significance (Table 11) | `benchmark_cpp.py`, `cargo run --example benchmark_large`, `compare_results.py`, `plot_scaling.py`, `statistical_analysis.py` | ~30 min |
-| B | Prediction time (Table 12), accuracy validation against scikit-learn (Table 13) | `cargo run --example benchmark_prediction`, `prediction_sklearn.py`, `cargo run --example accuracy_validation`, `accuracy_sklearn.py` | ~5 min |
-| C | Histogram-kernel ablation (Table 7) | `cargo run --example ablation_study` | ~2 min |
-| D | King County case study (Table 2), Geo-XGBoost validation against geoxgboost 1.1.1 (Table 4), split-conformal intervals (Table 3) | `cargo run --example case_study_king_county`, `cargo run --example validate_geoxgboost_blend` (with `GXGB_ALPHA=0.5`), `validate_geoxgboost_blend.py`, `conformal_intervals.py` | ~15 min |
+| A | Supplement: training-time benchmarks (Tables 1-2), scaling figure (Figure 1), Wilcoxon and bootstrap significance (Table 3) | `benchmark_cpp.py`, `cargo run --example benchmark_large`, `compare_results.py`, `plot_scaling.py`, `statistical_analysis.py` | ~30 min |
+| B | Supplement: prediction time (Table 4). Paper: learners against scikit-learn (Table 10), CatBoost-inspired engine on a categorical feature (Section 5.4) | `cargo run --example benchmark_prediction`, `prediction_sklearn.py`, `cargo run --example accuracy_validation`, `accuracy_sklearn.py`, `cargo run --example catboost_categoricals`, `catboost_categoricals.py` | ~5 min |
+| C | Supplement: histogram-kernel ablation (Table 5) | `cargo run --example ablation_study` | ~2 min |
+| D | Paper: King County case study (Table 5), Geographical-XGBoost against geoxgboost 1.1.1 (Table 8), split-conformal intervals (Table 6), interoperability (Table 4), Meuse case study (Table 7) | `cargo run --example case_study_walkthrough`, `cargo run --example validate_geoxgboost_blend` (with `GXGB_ALPHA=0.5`), `validate_geoxgboost_blend.py`, `conformal_intervals.py`, `interop_external_learners.py`, `case_study_meuse.py` | ~15 min |
 
-Part D needs `pip install geoxgboost==1.1.1`. Table numbers refer to the
-submitted manuscript. Since 2026-12-09 `case_study_king_county` uses projected
-coordinates (UTM 10N, metres) instead of latitude/longitude in degrees, so its
-spatial rows no longer match the submitted Table 2: spatial block CV RMSE 0.426
-(submitted: 0.410), leakage bias 32% (27%), Geo-XGBoost test RMSE 0.257 (0.265),
-XGBoost with coordinates 0.225 (0.222). The non-spatial rows are unchanged. The remaining scripts (`demo_geoxgboost.py`,
-`local_importance_map.py`, `validate_geoxgboost.py`, `huasco_validation.py`)
-are exploratory and not needed for any table.
+The timings of the supplement that were not repeated for the revision
+(prediction time, memory, profile-guided optimization, ablation) are marked
+there as measured with version 1.3.0; steps B1, B2 and C1 measure them again on
+the current version.
 
 ## Output files
 
 - `benchmark_cpp_results.json`, `benchmark_rust_results.json`: raw timings (10 runs per configuration)
-- `comparison_tables.txt`: Tables 9-10
-- `statistical_analysis.txt`: Table 11
-- `../scaling.pdf`: Figure 1
-- `geoxgb_validation_blend.json`, `smelt_geoxgb_test_preds_a05.csv`, `geoxgb_test_preds_a05.csv`: Table 4
-- Console output of the Rust examples and Python scripts for Tables 2, 3, 7, 12 and 13
+- `comparison_tables.txt`: Supplement Tables 1-2
+- `statistical_analysis.txt`: Supplement Table 3
+- `../scaling.pdf`: Supplement Figure 1
+- `interop_external_learners_output.txt`, `case_study_walkthrough_output.txt`, `case_study_meuse_output.txt`: Tables 4, 5 and 7
+- `geoxgb_validation_blend.json`, `smelt_geoxgb_test_preds_a05.csv`: Table 8
+- Console output of the Rust examples and Python scripts for Tables 6 and 10 and Supplement Tables 4 and 5
 
 The versions of these files shipped with the submission were produced on the
 hardware listed above.
 
-## Docker (exact reproducibility)
+## Docker
 
-```bash
-# From project root:
-docker build -t smelt-replication .
-docker run --rm smelt-replication
-
-# Interactive shell:
-docker run --rm -it smelt-replication bash
-```
-
-The Dockerfile pins all dependency versions (Rust stable, scikit-learn 1.8.0,
-xgboost 3.1.1, lightgbm 4.6.0, catboost 1.2.8) for exact reproducibility.
+The `Dockerfile` at the root of the repository dates from the first submission.
+It installs the libraries of the timing benchmarks only (scikit-learn 1.9.1,
+xgboost 3.0.0, lightgbm 4.6.0, catboost 1.2.8) and has not been updated for the
+spatial parts, which also need geoxgboost and the Python bindings. The
+supported route is the one of "Quick start".

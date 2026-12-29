@@ -180,7 +180,7 @@ quantile regression for \pkg{scikit-learn} estimators, and \pkg{probably}
 conformal prediction \citep{Lou+Luo+Meng:2025} is available from its authors in
 the \proglang{Python} package \pkg{geoconformal}.
 
-\begin{table}[t!]
+\begin{table}[!tbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -244,7 +244,7 @@ Table~\ref{tab:frameworks} places it among general-purpose frameworks:
 \pkg{scikit-learn} \citep{Pedregosa+Varoquaux+Gramfort:2011}, and \pkg{mlr3}
 \citep{Lang+Binder+Richter:2019}.
 
-\begin{table}[t!]
+\begin{table}[!tbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -529,7 +529,7 @@ Moran's $I$ to three decimals), so the two interfaces agree. All six learners sh
 their coverage moves together (94.5\% to 96\% at a nominal 90\%); the
 intervals of Geographical-\pkg{XGBoost} are the narrowest.
 
-\begin{table}[t!]
+\begin{table}[!tbp]
 \centering
 \small
 \begin{tabular}{llcccc}
@@ -730,7 +730,7 @@ points each, the observed proportion has a standard deviation of about 3
 percentage points around the nominal level, so 88\% is within what the
 guarantee allows.
 
-\begin{table}[t!]
+\begin{table}[!tbp]
 \centering
 \begin{tabular}{lcc}
 \toprule
@@ -770,7 +770,7 @@ of Geographical-\pkg{XGBoost} on this split (test RMSE 0.264 against 0.351)
 translate into intervals that are 16--25\% narrower at the same guaranteed
 coverage: at 90\%, $\pm$54\% of the predicted price against $\pm$78\%.
 
-\begin{table}[t!]
+\begin{table}[!tbp]
 \centering
 \begin{tabular}{llccc}
 \toprule
@@ -851,7 +851,7 @@ variogram family. The neighborhood size of Geographical-\pkg{XGBoost}, $k = 60$,
 is the minimum of the leave-one-out criterion over $k = 30, 40, \dots, 100$.
 Table~\ref{tab:meuse} gives the results.
 
-\begin{table}[t!]
+\begin{table}[!tbp]
 \centering
 \small
 \begin{tabular}{lcccc}
@@ -919,7 +919,7 @@ Table~\ref{tab:conformal}. Both implementations evaluate the global model at the
 prediction point, so the comparison checks the full ensemble at its operating
 configuration.
 
-\begin{table}[t!]
+\begin{table}[!tbp]
 \centering
 \begin{tabular}{lcc}
 \toprule
@@ -1050,7 +1050,7 @@ ordered boosting.
 Table~\ref{tab:features} summarizes which features of the official libraries
 are implemented in \pkg{smelt-ml} and which are not, in release \smeltversion.
 
-\begin{table}[t!]
+\begin{table}[!tbp]
 \centering
 \small
 \begin{tabular}{lccc}
@@ -1106,7 +1106,7 @@ Sections~\ref{sec:interop}, \ref{sec:meuse}, and~\ref{sec:geoxgb_validation}.
 Table~\ref{tab:accuracy} adds the general-purpose learners, against
 \pkg{scikit-learn} on four public data sets.
 
-\begin{table}[t!]
+\begin{table}[!tbp]
 \centering
 \small
 \begin{tabular}{llccc}
@@ -1211,8 +1211,8 @@ hold under exchangeability, which spatial data satisfy only approximately; the
 localized variant reduces the problem and does not remove it. The gradient
 boosting engines implement the core of each algorithm and not every feature of
 the official libraries (Section~\ref{sec:catboost_scope}); they have no GPU
-support, and in training time only the \pkg{CatBoost}-inspired engine matches
-the official \proglang{C++} library: the \pkg{LightGBM} engine is two to seven
+support, and in training time only the \pkg{CatBoost}-inspired engine is
+faster than the official \proglang{C++} library: the \pkg{LightGBM} engine is two to seven
 times slower, and the \pkg{XGBoost} engine is slower on large data sets. Timing, scaling, and memory results are reported in
 the supplementary material.
 

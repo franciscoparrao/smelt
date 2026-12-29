@@ -24,8 +24,8 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 # Python ML libraries (pinned versions matching paper)
 RUN python3 -m pip install --break-system-packages \
     numpy scipy matplotlib \
-    scikit-learn==1.8.0 \
-    xgboost==3.1.1 \
+    scikit-learn==1.9.1 \
+    xgboost==3.0.0 \
     lightgbm==4.6.0 \
     catboost==1.2.8
 
