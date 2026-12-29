@@ -525,6 +525,11 @@ enum ArenaNode {
         indices: Vec<usize>,
         depth: usize,
         hist: LeafHist,
+        /// Best split of this leaf, searched once when the leaf is created
+        /// (`None` if it cannot be split). A leaf's histogram never changes,
+        /// so neither does its best split; searching it again at every
+        /// growth step made each tree cost O(num_leaves^2) histogram scans.
+        best: Option<LeafCandidate>,
     },
     Split {
         feature: usize,
@@ -555,55 +560,78 @@ fn build_leaf_wise_tree(
     min_child_weight: f64,
     feature_importances: &mut [f64],
 ) -> LGBNode {
+    // Best split of a leaf, or `None` if the leaf may not be split (depth
+    // limit, fewer than two rows, hessian mass below `min_child_weight`) or
+    // has no admissible split.
+    let best_of =
+        |leaf_indices: &[usize], depth: usize, hist: &LeafHist| -> Option<LeafCandidate> {
+            if let Some(md) = max_depth
+                && depth >= md
+            {
+                return None;
+            }
+            if leaf_indices.len() < 2 {
+                return None;
+            }
+            let h_sum: f64 = leaf_indices.iter().map(|&i| hess[i] * weights[i]).sum();
+            if h_sum < min_child_weight {
+                return None;
+            }
+            find_best_from_cache(bins, hist, col_indices, lambda, min_child_weight)
+        };
+
     let root_hist = build_leaf_hist(bins, grads, hess, weights, &indices, col_indices);
+    let root_best = best_of(&indices, 0, &root_hist);
     let mut arena: Vec<ArenaNode> = vec![ArenaNode::Leaf {
         indices,
         depth: 0,
         hist: root_hist,
+        best: root_best,
     }];
     let mut active_leaves: Vec<usize> = vec![0];
     let mut leaf_count = 1usize;
 
     while leaf_count < num_leaves {
-        let mut best: Option<(usize, LeafCandidate)> = None;
-
+        // The leaf with the largest cached gain; on ties, the first in
+        // `active_leaves`, as before.
+        let mut best_li: Option<(usize, f64)> = None;
         for &li in &active_leaves {
             let ArenaNode::Leaf {
-                indices: leaf_indices,
-                depth,
-                hist,
+                best: Some(cand), ..
             } = &arena[li]
             else {
-                unreachable!("active_leaves only ever references Leaf arena slots")
+                continue;
             };
-            if let Some(md) = max_depth
-                && *depth >= md
-            {
-                continue;
-            }
-            if leaf_indices.len() < 2 {
-                continue;
-            }
-            let h_sum: f64 = leaf_indices.iter().map(|&i| hess[i] * weights[i]).sum();
-            if h_sum < min_child_weight {
-                continue;
-            }
-            if let Some(cand) =
-                find_best_from_cache(bins, hist, col_indices, lambda, min_child_weight)
-            {
-                let is_better = match &best {
-                    None => true,
-                    Some((_, prev)) => cand.gain > prev.gain,
-                };
-                if is_better {
-                    best = Some((li, cand));
-                }
+            let is_better = match best_li {
+                None => true,
+                Some((_, prev_gain)) => cand.gain > prev_gain,
+            };
+            if is_better {
+                best_li = Some((li, cand.gain));
             }
         }
 
-        let Some((li, split)) = best else { break };
+        let Some((li, _)) = best_li else { break };
 
         let placeholder = ArenaNode::Split {
+            feature: 0,
+            threshold: f64::NAN,
+            nan_left: false,
+            left_cats: None,
+            left: usize::MAX,
+            right: usize::MAX,
+        };
+        let (leaf_indices, depth, parent_hist, split) =
+            match std::mem::replace(&mut arena[li], placeholder) {
+                ArenaNode::Leaf {
+                    indices,
+                    depth,
+                    hist,
+                    best: Some(split),
+                } => (indices, depth, hist, split),
+                _ => unreachable!("the chosen slot is a leaf with a cached split"),
+            };
+        arena[li] = ArenaNode::Split {
             feature: split.feature,
             threshold: split.threshold,
             nan_left: split.nan_left,
@@ -611,15 +639,6 @@ fn build_leaf_wise_tree(
             left: usize::MAX,
             right: usize::MAX,
         };
-        let (leaf_indices, depth, parent_hist) =
-            match std::mem::replace(&mut arena[li], placeholder) {
-                ArenaNode::Leaf {
-                    indices,
-                    depth,
-                    hist,
-                } => (indices, depth, hist),
-                ArenaNode::Split { .. } => unreachable!(),
-            };
 
         let mut left_idx = Vec::new();
         let mut right_idx = Vec::new();
@@ -645,6 +664,7 @@ fn build_leaf_wise_tree(
                 indices: leaf_indices,
                 depth,
                 hist: parent_hist,
+                best: None,
             };
             active_leaves.retain(|&x| x != li);
             continue;
@@ -671,17 +691,21 @@ fn build_leaf_wise_tree(
             (larger_hist, smaller_hist)
         };
 
+        let left_best = best_of(&left_idx, depth + 1, &left_hist);
+        let right_best = best_of(&right_idx, depth + 1, &right_hist);
         let left_arena_idx = arena.len();
         arena.push(ArenaNode::Leaf {
             indices: left_idx,
             depth: depth + 1,
             hist: left_hist,
+            best: left_best,
         });
         let right_arena_idx = arena.len();
         arena.push(ArenaNode::Leaf {
             indices: right_idx,
             depth: depth + 1,
             hist: right_hist,
+            best: right_best,
         });
         if let ArenaNode::Split { left, right, .. } = &mut arena[li] {
             *left = left_arena_idx;

@@ -251,6 +251,12 @@ pub(crate) fn accumulate_histogram(
 /// constraint check; LightGBM has no such rejection and always returns
 /// `Some`). Returns `(bin_index, gain, nan_goes_left)` for the best
 /// strictly-positive-gain split, or `None`.
+///
+/// A boundary after an empty bin has exactly the sums of the boundary before
+/// it, so its gain is equal and, since only a strictly larger gain replaces
+/// the best one, it can never be selected; such boundaries are skipped. In a
+/// small leaf most of the 255 bins are empty, and the scan costs as many gain
+/// evaluations as the leaf has occupied bins.
 pub(crate) fn best_numeric_split(
     bin_g: &[f64],
     bin_h: &[f64],
@@ -267,6 +273,10 @@ pub(crate) fn best_numeric_split(
 
     let (mut gl, mut hl) = (0.0, 0.0);
     for bin in 0..nb.saturating_sub(1) {
+        if bin > 0 && bin_g[bin] == 0.0 && bin_h[bin] == 0.0 {
+            // Empty bin: same sums, hence same gain, as the previous boundary.
+            continue;
+        }
         gl += bin_g[bin];
         hl += bin_h[bin];
         let (gr, hr) = (total_g - gl, total_h - hl);
@@ -283,6 +293,10 @@ pub(crate) fn best_numeric_split(
     if nan_h > 0.0 {
         let (mut gl, mut hl) = (nan_g, nan_h);
         for bin in 0..nb.saturating_sub(1) {
+            if bin > 0 && bin_g[bin] == 0.0 && bin_h[bin] == 0.0 {
+                // Empty bin: same sums, hence same gain, as the previous boundary.
+                continue;
+            }
             gl += bin_g[bin];
             hl += bin_h[bin];
             let (gr, hr) = (total_g - gl, total_h - hl);
