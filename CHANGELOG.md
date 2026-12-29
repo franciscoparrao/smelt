@@ -12,6 +12,31 @@ patch; defensible as a bug fix, not a precedent to repeat).
 
 ## [Unreleased]
 
+## [smelt-ml 3.3.0] - 2026-12-29
+
+Minor release: new public API (task-carried coordinates, Moran's I, fast
+bandwidth search) and one behavior change in `SpatialBufferCV`. The Python
+bindings are not released with it; `smelt-py` keeps its own version.
+
+### Changed — LightGBM trains 2 to 3.4 times faster, with identical models (2026-12-28)
+
+- The leaf-wise builder stores the best split of each leaf when the leaf is
+  created instead of searching every active leaf again at each growth step
+  (it was O(num_leaves^2) histogram scans per tree).
+- `best_numeric_split`, shared with XGBoost's histogram mode, skips the
+  boundaries that follow an empty bin: they have the gain of the previous
+  boundary and can never be selected.
+- Predictions are byte-identical before and after for LightGBM and XGBoost
+  (22 configurations: regression, 3-class classification, NaN, GOSS, depth
+  limits).
+
+### Changed — `SpatialBufferCV` validates its buffer; geographic distances (2026-12-09)
+
+- `buffer_distance` must be finite and non-negative, and a buffer that leaves
+  a fold without training samples is now an error (it used to return an empty
+  training set). `.geographic()` measures lon/lat coordinates in metres.
+
+
 ### Added — task-carried coordinates: spatial learners and measures in the ordinary benchmark/tuning loops (2026-11-14)
 
 - **`RegressionTask::with_coords` / `ClassificationTask::with_coords`** attach
