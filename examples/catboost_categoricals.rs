@@ -1,4 +1,15 @@
-//! Test CatBoost accuracy on high-cardinality categoricals
+//! CatBoost-inspired engine on a high-cardinality categorical feature.
+//!
+//! Synthetic data: 2,000 rows, five Gaussian features and one categorical
+//! feature with 100 levels (coded 0-99); the class depends on the level
+//! (level > 50) with 10% label noise. 80/20 hold-out, 100 trees, depth 6,
+//! learning rate 0.3.
+//!
+//! Writes the split to paper/replication/catboost_categoricals_{train,test}.csv
+//! so that paper/replication/catboost_categoricals.py fits the official
+//! CatBoost library on exactly the same rows (replicate.sh, steps B5 and B6).
+//!
+//! Run with: cargo run --release --example catboost_categoricals
 use ndarray::Array2;
 use rand::Rng;
 use rand::SeedableRng;
@@ -39,6 +50,9 @@ fn main() {
     let test_features = features.select(ndarray::Axis(0), test_idx);
     let test_target: Vec<usize> = test_idx.iter().map(|&i| target[i]).collect();
 
+    write_csv("catboost_categoricals_train.csv", &train_features, &train_target);
+    write_csv("catboost_categoricals_test.csv", &test_features, &test_target);
+
     let train_task = ClassificationTask::new("train", train_features, train_target).unwrap();
 
     // With cat_features
@@ -67,4 +81,16 @@ fn main() {
         .with_truth_classif(test_target.clone());
     let acc2 = Accuracy.score(&pred2).unwrap();
     println!("smelt CatBoost (numeric only):    {:.3}", acc2);
+}
+
+/// Writes one part of the split next to the replication scripts.
+fn write_csv(name: &str, features: &Array2<f64>, target: &[usize]) {
+    use std::io::Write;
+    let path = std::path::Path::new("paper/replication").join(name);
+    let mut f = std::io::BufWriter::new(std::fs::File::create(&path).expect("run from the repository root"));
+    writeln!(f, "x0,x1,x2,x3,x4,cat,y").unwrap();
+    for (row, y) in features.rows().into_iter().zip(target) {
+        let x: Vec<String> = row.iter().take(5).map(|v| format!("{v:.17e}")).collect();
+        writeln!(f, "{},{},{}", x.join(","), row[5] as i64, y).unwrap();
+    }
 }

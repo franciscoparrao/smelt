@@ -70,7 +70,9 @@ if run_part A; then
   echo; echo "[A1] C++ library benchmarks via Python (~15 min)"
   "$PYTHON" "$SCRIPT_DIR/benchmark_cpp.py"
   echo; echo "[A2] Rust benchmarks (~15 min)"
-  (cd "$PROJECT_DIR" && cargo run --release --example benchmark_large)
+  # One thread, like the C++ libraries (nthread/n_jobs/thread_count = 1): the
+  # engines parallelize over features with rayon unless told otherwise.
+  (cd "$PROJECT_DIR" && RAYON_NUM_THREADS=1 cargo run --release --example benchmark_large)
   echo; echo "[A3] Comparison tables (Tables 9-10) -> comparison_tables.txt"
   "$PYTHON" "$SCRIPT_DIR/compare_results.py"
   echo; echo "[A4] Scaling figure (Figure 1) -> ../scaling.pdf"
@@ -88,6 +90,10 @@ if run_part B; then
   (cd "$PROJECT_DIR" && cargo run --release --example accuracy_validation)
   echo; echo "[B4] Accuracy validation, scikit-learn side (Table 13)"
   "$PYTHON" "$SCRIPT_DIR/accuracy_sklearn.py"
+  echo; echo "[B5] CatBoost-inspired engine on a 100-level categorical feature, smelt-ml side (implementation-scope section) -> catboost_categoricals_{train,test}.csv"
+  (cd "$PROJECT_DIR" && cargo run --release --example catboost_categoricals) | tee "$SCRIPT_DIR/catboost_categoricals_output.txt"
+  echo; echo "[B6] The same split with the official CatBoost library -> catboost_categoricals.json"
+  "$PYTHON" "$SCRIPT_DIR/catboost_categoricals.py" | tee -a "$SCRIPT_DIR/catboost_categoricals_output.txt"
 fi
 
 if run_part C; then

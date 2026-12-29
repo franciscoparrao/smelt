@@ -1,0 +1,7 @@
+{
+  "catboost_version": "1.2.8",
+  "n_train": 1600,
+  "n_test": 400,
+  "accuracy_categorical": 0.8975,
+  "accuracy_numeric": 0.8975
+}

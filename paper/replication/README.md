@@ -35,6 +35,7 @@ PYTHON=.venv/bin/python bash replicate.sh D   # explicit interpreter
 | Table 11, significance tests | A5 | `statistical_analysis.py` | `statistical_analysis.txt` |
 | Table 12, prediction time | B1, B2 | `cargo run --release --example benchmark_prediction`; `prediction_sklearn.py` | stdout |
 | Table 13, accuracy validation | B3, B4 | `cargo run --release --example accuracy_validation`; `accuracy_sklearn.py` | stdout |
+| CatBoost-inspired engine on a 100-level categorical feature (Section "Implementation scope") | B5, B6 | `cargo run --release --example catboost_categoricals`; `catboost_categoricals.py` | `catboost_categoricals_output.txt`, `catboost_categoricals.json` |
 
 Scripts not in the table (`huasco_validation.py`, `revalidate_python.py`,
 `benchmark_rust_cooled.sh`) are auxiliary checks referenced in the text, not

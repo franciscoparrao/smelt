@@ -13,3 +13,11 @@ examples/arctic_lakes/
 docs/memo-sota-arctic-*.md
 artic/
 docs/bandwidth_search_2026-11-11.md
+
+# Pesticides / Alzheimer collaboration: data belong to the collaborators (George, 2026-12)
+pesticides/
+examples/pesticides/
+data/ADRD_*.xlsx
+
+# Pinned environment of the paper replication
+paper/replication/.venv/

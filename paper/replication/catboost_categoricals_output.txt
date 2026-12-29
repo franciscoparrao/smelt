@@ -1,0 +1,4 @@
+smelt CatBoost (cat_features=[5]): 0.895
+smelt CatBoost (numeric only):    0.897
+official CatBoost 1.2.8 (cat_features=['cat']): 0.897
+official CatBoost 1.2.8 (numeric only):         0.897

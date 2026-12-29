@@ -1,0 +1,68 @@
+correr: correr-jss-bench-rust1b-964821 — 1 núcleos, RAM 8G (+ swap 2G), nice 19
+======================================================================
+Benchmark: smelt-ml Gradient Boosting
+Configuration: 100 trees, max_depth=6, 10 runs each
+Features: 20 (10 informative)
+======================================================================
+
+--------------------------------------------------
+N = 500
+--------------------------------------------------
+  xgboost classif... 86.1 +/- 9.7 ms
+  lightgbm classif... 207.9 +/- 11.4 ms
+  catboost classif... 303.5 +/- 23.4 ms
+  xgboost regress... 350.0 +/- 49.0 ms
+  lightgbm regress... 513.9 +/- 52.7 ms
+  catboost regress... 366.6 +/- 23.4 ms
+
+--------------------------------------------------
+N = 1000
+--------------------------------------------------
+  xgboost classif... 197.0 +/- 8.2 ms
+  lightgbm classif... 333.4 +/- 25.8 ms
+  catboost classif... 368.6 +/- 31.2 ms
+  xgboost regress... 421.0 +/- 40.1 ms
+  lightgbm regress... 523.9 +/- 22.4 ms
+  catboost regress... 343.1 +/- 18.6 ms
+
+--------------------------------------------------
+N = 5000
+--------------------------------------------------
+  xgboost classif... 485.0 +/- 42.0 ms
+  lightgbm classif... 670.6 +/- 63.3 ms
+  catboost classif... 461.8 +/- 45.7 ms
+  xgboost regress... 668.5 +/- 61.7 ms
+  lightgbm regress... 552.6 +/- 33.9 ms
+  catboost regress... 386.1 +/- 25.9 ms
+
+--------------------------------------------------
+N = 10000
+--------------------------------------------------
+  xgboost classif... 610.4 +/- 23.5 ms
+  lightgbm classif... 660.6 +/- 28.2 ms
+  catboost classif... 568.5 +/- 43.3 ms
+  xgboost regress... 593.5 +/- 38.4 ms
+  lightgbm regress... 651.9 +/- 41.6 ms
+  catboost regress... 451.9 +/- 25.0 ms
+
+--------------------------------------------------
+N = 50000
+--------------------------------------------------
+  xgboost classif... 1824.7 +/- 94.8 ms
+  lightgbm classif... 1981.5 +/- 98.3 ms
+  catboost classif... 1630.2 +/- 70.1 ms
+  xgboost regress... 1482.3 +/- 52.2 ms
+  lightgbm regress... 1880.9 +/- 166.8 ms
+  catboost regress... 1294.5 +/- 97.6 ms
+
+--------------------------------------------------
+N = 100000
+--------------------------------------------------
+  xgboost classif... 3172.0 +/- 239.3 ms
+  lightgbm classif... 3546.5 +/- 129.1 ms
+  catboost classif... 2705.0 +/- 250.8 ms
+  xgboost regress... 2242.0 +/- 44.7 ms
+  lightgbm regress... 3199.6 +/- 119.2 ms
+  catboost regress... 1894.3 +/- 78.8 ms
+
+Results saved to paper/replication/benchmark_rust_results.json
