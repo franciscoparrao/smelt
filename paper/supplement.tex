@@ -38,7 +38,7 @@ All benchmarks use \textbf{single-threaded execution} to isolate algorithmic
 efficiency from parallelization strategy: \pkg{smelt-ml}~\smeltversion{} is
 compiled with \code{target-cpu=native} in release mode and run with
 \code{RAYON\_NUM\_THREADS=1}, and the official \proglang{C++} libraries
-(\pkg{xgboost}~3.1.1, \pkg{lightgbm}~4.6.0, \pkg{catboost}~1.2.8) are called
+(\pkg{xgboost}~3.0.0, \pkg{lightgbm}~4.6.0, \pkg{catboost}~1.2.8) are called
 through their \proglang{Python} API with one thread. Each benchmark is
 run 10 times; we report mean $\pm$ standard deviation. Hardware: Intel Core
 i7-1270P (12th Gen), 40\,GB RAM, L1/L2/L3 cache of 32K, 1280K, and 18432K.\par}
@@ -66,12 +66,12 @@ and regression training times across all dataset sizes.
 \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
 $n$ & C++ & Rust &  & C++ & Rust &  & C++ & Rust &  \\
 \midrule
-500        & $59\pm5$ & $63\pm7$ & 0.9 & $40\pm2$ & $151\pm8$ & 0.3 & $331\pm20$ & $199\pm7$ & 1.7 \\
-1{,}000    & $85\pm3$ & $157\pm22$ & 0.5 & $79\pm1$ & $249\pm6$ & 0.3 & $335\pm6$ & $237\pm14$ & 1.4 \\
-5{,}000    & $229\pm9$ & $309\pm22$ & 0.7 & $157\pm13$ & $431\pm34$ & 0.4 & $415\pm14$ & $283\pm16$ & 1.5 \\
-10{,}000   & $337\pm6$ & $405\pm16$ & 0.8 & $209\pm2$ & $494\pm12$ & 0.4 & $547\pm15$ & $414\pm33$ & 1.3 \\
-50{,}000   & $773\pm11$ & $1148\pm26$ & 0.7 & $655\pm8$ & $1514\pm181$ & 0.4 & $1413\pm19$ & $1173\pm132$ & 1.2 \\
-100{,}000  & $1230\pm34$ & $2222\pm101$ & 0.6 & $1250\pm36$ & $3253\pm312$ & 0.4 & $2434\pm21$ & $2262\pm146$ & 1.1 \\
+500        & $55\pm1$ & $58\pm6$ & 0.9 & $39\pm3$ & $144\pm7$ & 0.3 & $302\pm22$ & $168\pm16$ & 1.8 \\
+1{,}000    & $77\pm1$ & $96\pm6$ & 0.8 & $72\pm1$ & $189\pm6$ & 0.4 & $304\pm1$ & $190\pm17$ & 1.6 \\
+5{,}000    & $198\pm2$ & $242\pm5$ & 0.8 & $135\pm1$ & $345\pm10$ & 0.4 & $382\pm8$ & $237\pm12$ & 1.6 \\
+10{,}000   & $297\pm11$ & $360\pm25$ & 0.8 & $191\pm2$ & $394\pm12$ & 0.5 & $499\pm6$ & $324\pm12$ & 1.5 \\
+50{,}000   & $684\pm10$ & $968\pm19$ & 0.7 & $590\pm4$ & $1154\pm87$ & 0.5 & $1300\pm20$ & $1004\pm31$ & 1.3 \\
+100{,}000  & $1100\pm7$ & $2016\pm135$ & 0.5 & $1187\pm48$ & $2610\pm34$ & 0.5 & $2263\pm17$ & $1969\pm25$ & 1.1 \\
 \bottomrule
 \end{tabular}
 \caption{\label{tab:classif_perf} Classification training time (ms, mean $\pm$ std, 10 runs).
@@ -89,12 +89,12 @@ means \pkg{smelt-ml} is faster. All values single-threaded.}
 \cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
 $n$ & C++ & Rust &  & C++ & Rust &  & C++ & Rust &  \\
 \midrule
-500        & $281\pm6$ & $191\pm25$ & 1.5 & $36\pm0$ & $304\pm32$ & 0.1 & $305\pm6$ & $224\pm23$ & 1.4 \\
-1{,}000    & $311\pm2$ & $251\pm54$ & 1.2 & $66\pm0$ & $372\pm35$ & 0.2 & $308\pm3$ & $220\pm9$ & 1.4 \\
-5{,}000    & $395\pm3$ & $323\pm16$ & 1.2 & $150\pm2$ & $357\pm15$ & 0.4 & $381\pm6$ & $242\pm16$ & 1.6 \\
-10{,}000   & $462\pm13$ & $393\pm14$ & 1.2 & $211\pm3$ & $455\pm26$ & 0.5 & $457\pm6$ & $320\pm33$ & 1.4 \\
-50{,}000   & $780\pm9$ & $1309\pm146$ & 0.6 & $607\pm7$ & $1268\pm106$ & 0.5 & $1124\pm13$ & $787\pm22$ & 1.4 \\
-100{,}000  & $1179\pm22$ & $1877\pm142$ & 0.6 & $1120\pm9$ & $2556\pm35$ & 0.4 & $2009\pm95$ & $1619\pm115$ & 1.2 \\
+500        & $248\pm10$ & $155\pm10$ & 1.6 & $32\pm0$ & $232\pm12$ & 0.1 & $282\pm9$ & $158\pm11$ & 1.8 \\
+1{,}000    & $279\pm3$ & $206\pm20$ & 1.4 & $63\pm1$ & $255\pm11$ & 0.2 & $290\pm5$ & $175\pm7$ & 1.7 \\
+5{,}000    & $351\pm8$ & $281\pm10$ & 1.2 & $133\pm1$ & $306\pm10$ & 0.4 & $337\pm3$ & $205\pm5$ & 1.6 \\
+10{,}000   & $394\pm4$ & $337\pm12$ & 1.2 & $193\pm1$ & $355\pm10$ & 0.5 & $415\pm2$ & $265\pm11$ & 1.6 \\
+50{,}000   & $728\pm31$ & $893\pm32$ & 0.8 & $580\pm14$ & $1036\pm20$ & 0.6 & $1037\pm11$ & $733\pm21$ & 1.4 \\
+100{,}000  & $1084\pm16$ & $1742\pm142$ & 0.6 & $1027\pm14$ & $2383\pm36$ & 0.4 & $1818\pm15$ & $1468\pm53$ & 1.2 \\
 \bottomrule
 \end{tabular}
 \caption{\label{tab:regress_perf} Regression training time (ms, mean $\pm$ std, 10 runs).}
@@ -114,12 +114,12 @@ bars show $\pm$1 standard deviation over 10 runs.}
 \end{figure}
 
 The \pkg{CatBoost}-inspired engine is faster than the official library at
-every size, by a factor of 1.1 to 1.7 for classification and 1.2 to 1.6 for
+every size, by a factor of 1.1 to 1.8 for classification and 1.2 to 1.8 for
 regression. The \pkg{XGBoost} engine is slower than the official library for
-classification, by a factor of 1.1 to 1.9; for regression it is faster up to
-$n = 10{,}000$ (1.2 to 1.5 times) and slower above (1.6 to 1.7 times). The
+classification, by a factor of 1.1 to 1.8; for regression it is faster up to
+$n = 10{,}000$ (1.2 to 1.6 times) and slower above (1.2 to 1.6 times). The
 \pkg{LightGBM} engine is slower than the official library at every size: by a
-factor of 2.3 to 3.8 for classification and of 2.1 to 8.4 for regression,
+factor of 2.0 to 3.7 for classification and of 1.8 to 7.2 for regression,
 with the largest gap on the smallest data sets.
 
 All three engines use the histogram subtraction trick: at each split only the
@@ -162,23 +162,23 @@ overall counts.
 Engine & $n$ & Ratio [95\% CI] & $p$-value & Faster \\
 \midrule
 \multicolumn{5}{l}{\textit{Classification}} \\
-\pkg{CatBoost}$^\dagger$ & 500       & 1.66 [1.60, 1.75] & 0.002 & Rust \\
-                          & 10{,}000  & 1.32 [1.25, 1.39] & 0.002 & Rust \\
-                          & 100{,}000 & 1.08 [1.03, 1.12] & 0.020 & Rust \\
-\pkg{XGBoost}             & 500       & 0.94 [0.87, 1.04] & 0.322 & --- \\
-                          & 10{,}000  & 0.83 [0.81, 0.85] & 0.002 & C++ \\
-                          & 100{,}000 & 0.55 [0.54, 0.57] & 0.002 & C++ \\
-\pkg{LightGBM}            & 500       & 0.26 [0.26, 0.27] & 0.002 & C++ \\
-                          & 10{,}000  & 0.42 [0.42, 0.43] & 0.002 & C++ \\
-                          & 100{,}000 & 0.38 [0.36, 0.41] & 0.002 & C++ \\
+\pkg{CatBoost}$^\dagger$ & 500       & 1.80 [1.70, 1.89] & 0.002 & Rust \\
+                          & 10{,}000  & 1.54 [1.50, 1.57] & 0.002 & Rust \\
+                          & 100{,}000 & 1.15 [1.14, 1.16] & 0.002 & Rust \\
+\pkg{XGBoost}             & 500       & 0.94 [0.88, 1.01] & 0.160 & --- \\
+                          & 10{,}000  & 0.82 [0.78, 0.87] & 0.002 & C++ \\
+                          & 100{,}000 & 0.55 [0.52, 0.57] & 0.002 & C++ \\
+\pkg{LightGBM}            & 500       & 0.27 [0.25, 0.29] & 0.002 & C++ \\
+                          & 10{,}000  & 0.49 [0.48, 0.49] & 0.002 & C++ \\
+                          & 100{,}000 & 0.45 [0.44, 0.47] & 0.002 & C++ \\
 \midrule
 \multicolumn{5}{l}{\textit{Regression}} \\
-\pkg{CatBoost}$^\dagger$ & 500       & 1.36 [1.26, 1.46] & 0.002 & Rust \\
-                          & 100{,}000 & 1.24 [1.17, 1.32] & 0.002 & Rust \\
-\pkg{XGBoost}             & 500       & 1.47 [1.34, 1.58] & 0.002 & Rust \\
-                          & 100{,}000 & 0.63 [0.59, 0.66] & 0.002 & C++ \\
-\pkg{LightGBM}            & 500       & 0.12 [0.11, 0.13] & 0.002 & C++ \\
-                          & 100{,}000 & 0.44 [0.43, 0.44] & 0.002 & C++ \\
+\pkg{CatBoost}$^\dagger$ & 500       & 1.78 [1.71, 1.85] & 0.002 & Rust \\
+                          & 100{,}000 & 1.24 [1.21, 1.26] & 0.002 & Rust \\
+\pkg{XGBoost}             & 500       & 1.60 [1.52, 1.67] & 0.002 & Rust \\
+                          & 100{,}000 & 0.62 [0.59, 0.65] & 0.002 & C++ \\
+\pkg{LightGBM}            & 500       & 0.14 [0.13, 0.14] & 0.002 & C++ \\
+                          & 100{,}000 & 0.43 [0.42, 0.44] & 0.002 & C++ \\
 \midrule
 \multicolumn{5}{l}{\textit{Overall (36 comparisons: 3 engines $\times$ 6 sizes $\times$ 2 tasks)}} \\
 \multicolumn{2}{l}{Rust faster, $p < 0.05$} & \multicolumn{3}{l}{16 / 36} \\
@@ -265,8 +265,8 @@ of these kernel improvements.}
 The training-time benchmarks were run with \pkg{smelt-ml}~\smeltversion{},
 \proglang{Rust}~1.99 with \code{RUSTFLAGS="-C target-cpu=native"} in release
 mode and \code{RAYON\_NUM\_THREADS=1}, and the official libraries through
-\proglang{Python}~3.12 (\pkg{xgboost}~3.1.1, \pkg{lightgbm}~4.6.0,
-\pkg{catboost}~1.2.8, \pkg{scikit-learn}~1.8.0), as pinned in
+\proglang{Python}~3.12 (\pkg{xgboost}~3.0.0, \pkg{lightgbm}~4.6.0,
+\pkg{catboost}~1.2.8, \pkg{scikit-learn}~1.9.1), as pinned in
 \code{requirements.txt}. The prediction-time, memory, profile-guided
 optimization, and ablation results were obtained with version 1.3.0.
 

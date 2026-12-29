@@ -1,0 +1,69 @@
+correr: correr-jss-bench-cpp-2199360 — 1 núcleos, RAM 8G (+ swap 2G), nice 19
+======================================================================
+Benchmark: Official C++ Gradient Boosting Libraries
+Configuration: 100 trees, max_depth=6, 10 runs each
+Features: 20 (10 informative)
+======================================================================
+Versions: {'xgboost': '3.0.0', 'lightgbm': '4.6.0', 'catboost': '1.2.8', 'scikit-learn': '1.9.1'}
+
+──────────────────────────────────────────────────
+N = 500
+──────────────────────────────────────────────────
+  xgboost classif... 54.8 +/- 0.8 ms
+  lightgbm classif... 38.5 +/- 3.0 ms
+  catboost classif... 301.7 +/- 22.4 ms
+  xgboost regress... 247.8 +/- 10.2 ms
+  lightgbm regress... 32.3 +/- 0.4 ms
+  catboost regress... 281.8 +/- 8.6 ms
+
+──────────────────────────────────────────────────
+N = 1,000
+──────────────────────────────────────────────────
+  xgboost classif... 77.2 +/- 0.9 ms
+  lightgbm classif... 72.1 +/- 0.5 ms
+  catboost classif... 303.8 +/- 1.1 ms
+  xgboost regress... 278.6 +/- 2.7 ms
+  lightgbm regress... 62.6 +/- 0.6 ms
+  catboost regress... 289.9 +/- 5.1 ms
+
+──────────────────────────────────────────────────
+N = 5,000
+──────────────────────────────────────────────────
+  xgboost classif... 197.6 +/- 2.2 ms
+  lightgbm classif... 135.4 +/- 0.8 ms
+  catboost classif... 381.8 +/- 8.1 ms
+  xgboost regress... 351.0 +/- 8.1 ms
+  lightgbm regress... 133.3 +/- 1.3 ms
+  catboost regress... 336.5 +/- 3.4 ms
+
+──────────────────────────────────────────────────
+N = 10,000
+──────────────────────────────────────────────────
+  xgboost classif... 296.9 +/- 10.5 ms
+  lightgbm classif... 191.4 +/- 1.5 ms
+  catboost classif... 499.5 +/- 5.7 ms
+  xgboost regress... 394.1 +/- 3.9 ms
+  lightgbm regress... 192.7 +/- 1.3 ms
+  catboost regress... 414.9 +/- 2.3 ms
+
+──────────────────────────────────────────────────
+N = 50,000
+──────────────────────────────────────────────────
+  xgboost classif... 683.5 +/- 9.6 ms
+  lightgbm classif... 590.2 +/- 4.1 ms
+  catboost classif... 1300.1 +/- 19.9 ms
+  xgboost regress... 727.5 +/- 30.8 ms
+  lightgbm regress... 579.9 +/- 13.8 ms
+  catboost regress... 1036.8 +/- 11.2 ms
+
+──────────────────────────────────────────────────
+N = 100,000
+──────────────────────────────────────────────────
+  xgboost classif... 1100.3 +/- 7.3 ms
+  lightgbm classif... 1186.7 +/- 48.2 ms
+  catboost classif... 2263.0 +/- 17.2 ms
+  xgboost regress... 1083.8 +/- 16.3 ms
+  lightgbm regress... 1027.2 +/- 14.2 ms
+  catboost regress... 1817.7 +/- 14.5 ms
+
+Results saved to /home/franciscoparrao/proyectos/smelt/paper/replication/benchmark_cpp_results.json
